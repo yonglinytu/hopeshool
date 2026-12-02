@@ -328,6 +328,8 @@ table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size
 .risk.medium { background: var(--serious-soft); color: var(--serious); }
 .risk.low { background: var(--warn-soft); color: var(--warn); }
 .risk.stable { background: var(--good-soft); color: var(--good); }
+.ae-list { margin: 0; padding-left: 18px; line-height: 1.9; }
+.ae-list li.sub { list-style: circle; margin-left: 20px; }
 .ks-fam { display: flex; height: 22px; border-radius: 6px; overflow: hidden; margin-bottom: 12px; font-size: 12px; color: #fff; }
 .ks-fam span { display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; }
 .ks-tbl { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
@@ -21221,6 +21223,162 @@ ${parts[0][1]}` : parts.map(([d, t]) => `${d} ${t}`).join("\n");
     const md3 = body.closest(".modal");
     if (md3) md3.style.width = "min(920px, calc(100vw - 32px))";
   }
+  function annualData(from, to, f1, f2) {
+    const today3 = todayISO();
+    const cls = classes(), clsIds = new Set(cls.map((c) => c.id));
+    const D = kidStatData(from, to, "");
+    const top3 = (list3) => list3.slice(0, 3).map((o) => ({ word: o.word, kids: o.kids.size, times: o.times }));
+    const union = (lists, words) => { const s = new Set(); for (const l of lists) for (const o of l) if (words.includes(o.word)) for (const k of o.kids.keys()) s.add(k); return s.size; };
+    const months = [];
+    for (let m = from.slice(0, 7); m <= to.slice(0, 7); ) { months.push(m); const [y, mm] = m.split("-").map(Number); m = mm === 12 ? `${y + 1}-01` : `${y}-${String(mm + 1).padStart(2, "0")}`; }
+    const refs = (S.data.reflections || []).filter((r) => r.kind === "月聚會" && months.includes(r.month));
+    const selfTeachers = new Set(refs.filter((r) => String(r.needs || "").split("、").includes("我自己的狀態")).map((r) => r.teacherId)).size;
+    const dilemmas = [
+      ["老師努力教，孩子仍不會", "學習：觀念不清、進度落後", union([D.learn], ["觀念不清", "進度落後"]), "位孩子"],
+      ["孩子缺少動機", "學習：學習意願低", union([D.learn], ["學習意願低"]), "位孩子"],
+      ["忙著維持秩序", "行為：干擾他人、擅自離座、不聽從指令", union([D.behav], ["干擾他人", "擅自離座", "不聽從指令"]), "位孩子"],
+      ["關心孩子卻難拿捏", "行為：與同儕衝突、不當言語", union([D.behav], ["與同儕衝突", "不當言語"]), "位孩子"],
+      ["老師也缺少能量", "月聚會支持：我自己的狀態", selfTeachers, "位老師"],
+      ["陪伴下能做，卻無法獨立", "學習：需要個別指導、專注不足", union([D.learn], ["需要個別指導", "專注不足"]), "位孩子"]
+    ];
+    const end1 = f2 < today3 ? f2 : today3;
+    let due = 0, done = 0;
+    for (const c of cls) for (const d of expectedDates(c.id, f1, end1)) { due++; const s = sessionFor(c.id, d); if (s && s.submit === "已送出") done++; }
+    let fbReply = 0, fbSeen = 0;
+    for (const f of S.data.feedback || []) {
+      const s = get("sessions", f.sessionId);
+      if (!s || !clsIds.has(s.classId) || s.date < f1 || s.date > f2) continue;
+      if (f.status === "已回饋") fbReply++; else if (f.status === "已看過") fbSeen++;
+    }
+    const vis = (S.data.visits || []).filter((v) => v.date >= f1 && v.date <= f2);
+    const visT = vis.filter((v) => v.kind === "教學訪視").length, visM = vis.filter((v) => v.kind === "指導員訪視").length;
+    const visCls = new Set(vis.map((v) => v.classId).filter((x) => clsIds.has(x))).size;
+    const ms = (S.data.mathScores || []).filter((r) => r.semesterId === S.semester && r.period === "第一次" && r.planned === "V" && r.absent !== "V" && r.score != null && r.score !== "");
+    const math = { n: ms.length, pass: ms.filter((r) => pass(r.score)).length, kids: new Set(ms.map((r) => r.studentId)).size };
+    const wk = new Map();
+    for (const s of S.data.sessions || []) {
+      if (!clsIds.has(s.classId) || s.date < from || s.date > to || !MOOD_V[s.mood]) continue;
+      const w = weekNo(s.date);
+      if (!w || w <= 0) continue;
+      if (!wk.has(w)) wk.set(w, []);
+      wk.get(w).push(MOOD_V[s.mood]);
+    }
+    const mood = [...wk].sort((a, b) => a[0] - b[0]).map(([w, xs]) => ({ w, v: Math.round(xs.reduce((a, b) => a + b, 0) / xs.length * 10) / 10, n: xs.length }));
+    const joke = months.map((m) => {
+      const a = `${m}-01` < from ? from : `${m}-01`, b = `${m}-31` > to ? to : `${m}-31`;
+      const o = kidStatData(a, b, "").behav.find((x) => x.word === "不當言語");
+      const has = (S.data.sessions || []).some((x) => clsIds.has(x.classId) && x.date >= a && x.date <= b && x.submit === "已送出");
+      return { m, has, kids: o ? o.kids.size : 0, times: o ? o.times : 0, cls: o ? o.cls.size : 0 };
+    });
+    const emoFrom = from < EMO_SINCE ? EMO_SINCE : from;
+    const E = to < EMO_SINCE ? null : kidStatData(emoFrom, to, "");
+    let fam = [];
+    if (E) {
+      const fm = new Map();
+      for (const o of E.hard) { const k = KS_FAM[o.word] || "其他"; fm.set(k, (fm.get(k) || 0) + o.times); }
+      const tot = [...fm.values()].reduce((a, b) => a + b, 0) || 1;
+      fam = [...fm].sort((a, b) => b[1] - a[1]).map(([f, n]) => ({ f, n, pct: Math.round(n / tot * 100) }));
+    }
+    const gm = [...new Set(refs.map((r) => r.month))].sort().pop() || "";
+    const gr = refs.filter((r) => r.month === gm);
+    const cnt = (xs) => [...xs.reduce((m, x) => m.set(x, (m.get(x) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1]);
+    const gFam = cnt(gr.map((r) => r.family).filter(Boolean));
+    const gNeeds = cnt(gr.flatMap((r) => String(r.needs || "").split("、").filter(Boolean)));
+    const gMoments = gr.filter((r) => r.share === "V" && (r.moment || "").trim()).map((r) => r.moment.trim()).slice(0, 3);
+    return { from, to, f1, f2: end1, classN: cls.length, attKids: D.attKids, behav: top3(D.behav), learn: top3(D.learn), dilemmas,
+      due, done, fbReply, fbSeen, visT, visM, visCls, math, mood, joke, emoFrom, E: E && { emoKids: E.emoKids, hardN: E.hardN, goodN: E.goodN, hard: top3(E.hard), good: top3(E.good), fam },
+      g: { month: gm, n: gr.length, fam: gFam, needs: gNeeds, moments: gMoments } };
+  }
+  function annualText(A) {
+    const ml = (m) => `${Number(m.slice(5))} 月`;
+    const t3 = (l) => l.length ? l.map((o) => `${o.word}（${o.kids} 位）`).join("、") : "（這段期間沒有紀錄）";
+    const pct = (a, b) => b ? `${Math.round(a / b * 100)}%` : "—";
+    const moodTxt = A.mood.length ? A.mood.map((x) => `第${x.w}週 ${x.v.toFixed(1)}`).join("、") : "這段期間沒有課堂心情紀錄";
+    const E = A.E, g = A.g;
+    const sec = [];
+    sec.push({ h: "現場需求：從紀錄看見困境（簡報 03、08）", lines: [
+      `這段期間有上課的孩子：${A.attKids} 位`,
+      `行為表現「需要關注」前三名：${t3(A.behav)}`,
+      `學習表現「需要關注」前三名：${t3(A.learn)}`,
+      g.month ? `月聚會（${ml(g.month)}）：填寫 ${g.n} 位老師；「需要的支持」最多的是 ${g.needs[0] ? `${g.needs[0][0]}（${g.needs[0][1]} 位）` : "—"}` : "月聚會：這段期間還沒有填寫紀錄",
+      "對到六大現場困境：",
+      ...A.dilemmas.map(([a, b, n, u]) => `・${a}（${b}）：${n} ${u}`)
+    ] });
+    sec.push({ h: `入班首月追蹤（${md2(A.f1)}–${md2(A.f2)}）`, lines: [
+      `教學日誌：應送出 ${A.due} 堂，已送出 ${A.done} 堂（${pct(A.done, A.due)}）`,
+      `社工回饋：寫下回饋 ${A.fbReply} 次，另外看過 ${A.fbSeen} 堂`,
+      `社工訪視：教學訪視 ${A.visT} 次、指導員訪視 ${A.visM} 次，涵蓋 ${A.visCls}／${A.classN} 班`,
+      `數學第一次月檢測：${A.math.n ? `${A.math.kids} 位孩子、${A.math.n} 張考卷，通過 ${pct(A.math.pass, A.math.n)}` : "還沒有成績"}`,
+      `教師課堂心情（全體每週平均，5 分最好）：${moodTxt}`
+    ] });
+    sec.push({ h: "案例「老師，我只是開玩笑！」", lines: A.joke.map((x) => x.has ? `${ml(x.m)}：不當言語 ${x.kids} 位孩子、共 ${x.times} 次，分布在 ${x.cls} 個班` : `${ml(x.m)}：這個月還沒有送出的課後紀錄`) });
+    sec.push({ h: `SEL 日常化與教師支持（情緒觀察 ${md2(A.emoFrom)}–${md2(A.to)}）`, lines: E ? [
+      `有情緒觀察紀錄的孩子：${E.emoKids} 位`,
+      `困難時刻最多的三個：${t3(E.hard)}；六大家族比例最高的是 ${E.fam[0] ? `${E.fam[0].f}色（${E.fam[0].pct}%）` : "—"}`,
+      `好時刻最多的三個：${t3(E.good)}`,
+      `困難時刻 ${E.hardN} 次：好時刻 ${E.goodN} 次`,
+      ...g.month ? [`月聚會（${ml(g.month)}）最常選的牌卡家族：${g.fam[0] ? `${g.fam[0][0]}色（${g.fam[0][1]} 位）` : "—"}`] : [],
+      ...g.moments.map((m) => `老師同意匿名分享的瞬間：「${m}」`)
+    ] : ["情緒觀察 10/22 才開始記錄，這段期間沒有資料"] });
+    const b1 = A.behav[0], l1 = A.learn[0], top = b1 && (!l1 || b1.kids >= l1.kids) ? b1 : l1;
+    const jk = A.joke.filter((x) => x.has), j1 = jk[jk.length - 2], j2 = jk[jk.length - 1];
+    sec.push({ h: "簡報句子（已帶入數字）", lines: [
+      `03 需求導向：本學期 ${A.attKids} 位孩子中，老師最常記下的需要關注狀況是${top ? `「${top.word}」（${top.kids} 位）` : "＿＿"}；這成為 115-2 培訓「＿＿」的起點。`,
+      `08 六大困境：六大困境不是推想，課後紀錄裡都看得到：例如「維持秩序」相關的標籤，本學期有 ${A.dilemmas[2][2]} 位孩子被記錄過。`,
+      `04 首月追蹤：開課第一個月，老師送出 ${A.done} 堂課後紀錄，社工回饋 ${A.fbReply} 次、訪視 ${A.visT + A.visM} 次，${A.visCls >= A.classN && A.classN ? "每一班都有人看見" : `${A.visCls}／${A.classN} 班有訪視`}。`,
+      j1 && j2 ? `案例：${ml(j1.m)}有 ${j1.kids} 位孩子出現不當言語，${ml(j2.m)} ${j2.kids} 位。我們從一句「我只是開玩笑」開始，設計了培訓、班級回應，接下來用四週行動實驗追蹤。` : "",
+      E ? `SEL 日常化：${md2(A.emoFrom)} 起，老師每堂課記下孩子的困難時刻與好時刻，詞彙就是 HOPE 情緒牌卡。困難時刻 ${E.hardN} 次、好時刻 ${E.goodN} 次。` : "",
+      g.month ? `教師支持：每月的小問卷，讓老師用一張牌卡說出這個月的自己；最多人選的是${g.fam[0] ? g.fam[0][0] : "＿＿"}色，最多人需要的支持是${g.needs[0] ? g.needs[0][0] : "＿＿"}。` : "",
+      "如實呈現：首月追蹤的改善目標與複查還沒系統化，這是我們下一步要補上的。"
+    ].filter(Boolean) });
+    sec.push({ h: "資料來源", lines: [`雲科大分校課務系統，期間 ${A.from}～${A.to}；為老師在課堂上的觀察紀錄，各班標準不盡相同，用來看方向，不用來比較班級。`] });
+    return sec;
+  }
+  function openAnnual() {
+    const sem2 = semester(), today3 = todayISO();
+    const s0 = sem2.start || addDays(today3, -90);
+    const e0 = sem2.end && sem2.end < today3 ? sem2.end : today3;
+    const body = h(`<div class="stack" style="gap:10px">
+      <div class="row wrap" style="gap:8px;align-items:flex-end">
+        <label class="field"><span>統計期間從</span><input class="input" type="date" data-k="from" value="${s0}"></label>
+        <label class="field"><span>到</span><input class="input" type="date" data-k="to" value="${e0}"></label>
+        <label class="field"><span>入班首月從</span><input class="input" type="date" data-k="f1" value="${s0}"></label>
+        <label class="field"><span>到</span><input class="input" type="date" data-k="f2" value="${addDays(s0, 27)}"></label>
+        <span class="sp"></span><button class="btn" data-k="copy">${icon("copy", "sm")}複製全部文字</button><button class="btn" data-k="xlsx">${icon("download", "sm")}下載 Excel</button></div>
+      <div class="callout mb8">${icon("info", "sm")} 只有人數、次數、比例和班級數，不會出現孩子和老師的姓名。引用「分享的瞬間」前，請再看一次句子裡有沒有孩子的名字。</div>
+      <div id="ae-out"></div></div>`);
+    let sec = [], label = "";
+    const draw = () => {
+      const v = (k) => body.querySelector(`[data-k="${k}"]`).value;
+      const A = annualData(v("from") || s0, v("to") || e0, v("f1") || s0, v("f2") || addDays(s0, 27));
+      label = `${A.from}_${A.to}`;
+      sec = annualText(A);
+      body.querySelector("#ae-out").innerHTML = sec.map((x) => `<div class="card mb16"><div class="card-head"><h3>${esc(x.h)}</h3></div><div class="card-body"><ul class="ae-list">${x.lines.map((l) => l.startsWith("・") ? `<li class="sub">${esc(l.slice(1))}</li>` : `<li>${esc(l)}</li>`).join("")}</ul></div></div>`).join("");
+    };
+    const plain = () => sec.map((x) => `【${x.h}】\n${x.lines.join("\n")}`).join("\n\n");
+    body.addEventListener("change", draw);
+    body.querySelector('[data-k="copy"]').onclick = async () => {
+      const txt = plain();
+      try { await navigator.clipboard.writeText(txt); toast("已複製，可以貼到簡報或文件"); }
+      catch (e) { const ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); toast("已複製"); }
+    };
+    body.querySelector('[data-k="xlsx"]').onclick = () => {
+      try {
+        const XS = window.XLSXS;
+        if (!XS) throw new Error("Excel 元件沒有載入");
+        const rows = [["區塊", "內容"]];
+        for (const x of sec) for (const l of x.lines) rows.push([x.h, l]);
+        const wb = XS.utils.book_new(), ws = XS.utils.aoa_to_sheet(rows);
+        ws["!cols"] = [{ wch: 30 }, { wch: 110 }];
+        XS.utils.book_append_sheet(wb, ws, "年會佐證");
+        saveFitted(XS, wb, `年會佐證_${label}.xlsx`);
+      } catch (err) { toast(err.message, "err"); }
+    };
+    draw();
+    openModal({ title: "年會佐證匯出（只有社工和督導看得到）", body, buttons: [{ text: "關閉", value: null }] });
+    const md3 = body.closest(".modal");
+    if (md3) md3.style.width = "min(920px, calc(100vw - 32px))";
+  }
   function cards() {
     const f = featureOn;
     return [
@@ -21254,7 +21412,8 @@ ${parts[0][1]}` : parts.map(([d, t]) => `${d} ${t}`).join("\n");
         { id: "sv", title: "訪視紀錄", freq: "需要時", desc: "這學期的教學訪視與指導員訪視。", run: () => reportSocial("visits") },
         { id: "sc", title: "個案工作", freq: "需要時", desc: "全部個案工作紀錄。", run: () => reportSocial("cases") },
         { id: "se", title: "特殊事件", freq: "需要時", desc: "全部特殊事件紀錄。", run: () => reportSocial("events") },
-        { id: "kidstat", title: "孩子狀況統計", freq: "每月", desc: "多數孩子需要關注的情況（行為、學習），以及最常見的困難時刻與好時刻；可以展開看各班與孩子名單，也可以下載 Excel。", btn: "查看統計", run: () => openKidStats() }
+        { id: "kidstat", title: "孩子狀況統計", freq: "每月", desc: "多數孩子需要關注的情況（行為、學習），以及最常見的困難時刻與好時刻；可以展開看各班與孩子名單，也可以下載 Excel。", btn: "查看統計", run: () => openKidStats() },
+        { id: "annual", title: "年會佐證匯出", freq: "年會／成果報告", desc: "一次算好年會報告要用的數字：需要關注的情況、六大困境人數、入班首月追蹤、不當言語逐月變化、情緒觀察與月聚會，並帶入簡報句子。只有人數與次數，不含姓名。", btn: "產生佐證", run: () => openAnnual() }
       ] },
       { cat: "系統資料", note: "備份或大量修改用", items: [
         { id: "all", title: "完整資料 Excel", freq: "需要時", desc: "基本資料加上教學紀錄、學習摘要與風險。", run: () => downloadUrl("/api/export/workbook") },
