@@ -21398,8 +21398,8 @@ ${parts[0][1]}` : parts.map(([d, t]) => `${d} ${t}`).join("\n");
     for (const c of classes()) {
       for (const d of expectedDates(c.id, first, last)) {
         const s = sessionFor(c.id, d), sl = slotFor(c.id, d);
-        const a = s?.start || sl?.start || "", b = s?.end || sl?.end || "";
-        const hh = a && b ? Math.round(hoursOf2(a, b) * 100) / 100 : 0;
+        const a = sl?.start || s?.start || "", b = sl?.end || s?.end || "";
+        const hh = a && b ? hoursOf2(a, b) : 0;
         if (!hh) noTime.add(c.name + subjectOfClass(c));
         const sb = subOf(c.id, d), own = c.teacherId || s?.teacherId || "";
         rows.push({ d, c, a, b, hh, tid: sb ? sb.teacherId : own, sub: !!sb, orig: own, done: d <= today3, sent: s?.submit === "已送出", makeup: !!makeupOf(c.id, d) });
@@ -21426,7 +21426,7 @@ ${parts[0][1]}` : parts.map(([d, t]) => `${d} ${t}`).join("\n");
     if (D.noTime.length) out.push(warn(`${D.noTime.length} 個班沒有上課時間，時數會是 0：${D.noTime.slice(0, 4).join("、")}`));
     const future = D.rows.filter((r) => !r.done).length;
     if (future) out.push(info2(`這個月還有 ${future} 堂課沒上，另外列在「尚未上（預計）」，不算進合計`));
-    out.push(info2("依排課時間計算；停課日不算，補課日算；有代課的那堂算給代課老師"));
+    out.push(info2("依排課時間計算（不四捨五入）；停課日不算，補課日算；有代課的那堂算給代課老師"));
     if (out.every((x) => x.level !== "warn")) out.unshift(ok(`${Number(month.slice(5))} 月已上的課都有送出日誌`));
     return out;
   }
@@ -21435,7 +21435,8 @@ ${parts[0][1]}` : parts.map(([d, t]) => `${d} ${t}`).join("\n");
     if (!X) { toast("Excel 元件沒有載入", "err"); return; }
     const D = teachHoursData(month);
     if (!D.rows.length) { toast("這個月沒有排課", "err"); return; }
-    const r2 = (n) => Math.round(n * 100) / 100;
+    const r2 = (n) => n;
+    const fmt = (ws) => { for (const k of Object.keys(ws)) if (k[0] !== "!" && typeof ws[k].v === "number") ws[k].z = "0.##"; };
     const s1 = [[`${S.semester} 老師上課時數・${Number(month.slice(5))} 月（${D.first}～${D.last}）`], [],
       ["老師", "本班時數", "代課時數", "合計時數", "已上堂數", "請假由他人代課（堂）", "日誌未送出（堂）", "尚未上（預計時數）"]];
     let tot = [0, 0, 0, 0, 0, 0, 0];
@@ -21445,10 +21446,11 @@ ${parts[0][1]}` : parts.map(([d, t]) => `${d} ${t}`).join("\n");
       s1.push([tname(t.tid) || "（班級沒有指定老師）", ...v]);
     }
     s1.push(["合計", ...tot.map(r2)]);
-    s1.push([], ["說明：依排課時間計算；停課日不算，補課日算；有代課的那堂算給代課老師。日誌未送出的課仍照排課計算，請確認當天有上課。"]);
+    s1.push([], ["說明：依排課時間計算（不四捨五入）；停課日不算，補課日算；有代課的那堂算給代課老師。日誌未送出的課仍照排課計算，請確認當天有上課。"]);
     const ws1 = X.utils.aoa_to_sheet(s1);
     ws1["!cols"] = [{ wch: 16 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 18 }, { wch: 16 }, { wch: 18 }];
     ws1["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 7 } }];
+    fmt(ws1);
     const s2 = [["日期", "星期", "班級", "科目", "上課老師", "時間", "時數", "備註"]];
     for (const r of D.rows) {
       const note = [r.sub ? `代課（原老師 ${tname(r.orig) || "—"}）` : "", r.makeup ? "補課" : "", !r.done ? "尚未上" : !r.sent ? "日誌未送出" : ""].filter(Boolean).join("、");
@@ -21456,6 +21458,7 @@ ${parts[0][1]}` : parts.map(([d, t]) => `${d} ${t}`).join("\n");
     }
     const ws2 = X.utils.aoa_to_sheet(s2);
     ws2["!cols"] = [{ wch: 11 }, { wch: 5 }, { wch: 12 }, { wch: 6 }, { wch: 10 }, { wch: 12 }, { wch: 6 }, { wch: 24 }];
+    fmt(ws2);
     const wb = X.utils.book_new();
     X.utils.book_append_sheet(wb, ws1, "老師彙整");
     X.utils.book_append_sheet(wb, ws2, "每堂明細");
