@@ -21223,6 +21223,18 @@ ${parts[0][1]}` : parts.map(([d, t]) => `${d} ${t}`).join("\n");
     const md3 = body.closest(".modal");
     if (md3) md3.style.width = "min(920px, calc(100vw - 32px))";
   }
+  function maskNames(text) {
+    const toks = new Set();
+    for (const p2 of [...S.data.students || [], ...S.data.teachers || []]) {
+      const nm = String(p2.name || "").replace(/\s+/g, "");
+      if (nm.length >= 2) toks.add(nm);
+      if (nm.length >= 3) toks.add(nm.slice(1));
+      if (nm.length >= 4) toks.add(nm.slice(2));
+    }
+    let out = String(text || "");
+    for (const t of [...toks].filter((x) => x.length >= 2).sort((a, b) => b.length - a.length)) out = out.split(t).join("○○");
+    return out;
+  }
   function annualData(from, to, f1, f2) {
     const today3 = todayISO();
     const cls = classes(), clsIds = new Set(cls.map((c) => c.id));
@@ -21284,7 +21296,7 @@ ${parts[0][1]}` : parts.map(([d, t]) => `${d} ${t}`).join("\n");
     const cnt = (xs) => [...xs.reduce((m, x) => m.set(x, (m.get(x) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1]);
     const gFam = cnt(gr.map((r) => r.family).filter(Boolean));
     const gNeeds = cnt(gr.flatMap((r) => String(r.needs || "").split("、").filter(Boolean)));
-    const gMoments = gr.filter((r) => r.share === "V" && (r.moment || "").trim()).map((r) => r.moment.trim()).slice(0, 3);
+    const gMoments = gr.filter((r) => r.share === "V" && (r.moment || "").trim()).map((r) => maskNames(r.moment.trim())).slice(0, 3);
     return { from, to, f1, f2: end1, classN: cls.length, attKids: D.attKids, behav: top3(D.behav), learn: top3(D.learn), dilemmas,
       due, done, fbReply, fbSeen, visT, visM, visCls, math, mood, joke, emoFrom, E: E && { emoKids: E.emoKids, hardN: E.hardN, goodN: E.goodN, hard: top3(E.hard), good: top3(E.good), fam },
       g: { month: gm, n: gr.length, fam: gFam, needs: gNeeds, moments: gMoments } };
@@ -21345,7 +21357,7 @@ ${parts[0][1]}` : parts.map(([d, t]) => `${d} ${t}`).join("\n");
         <label class="field"><span>入班首月從</span><input class="input" type="date" data-k="f1" value="${s0}"></label>
         <label class="field"><span>到</span><input class="input" type="date" data-k="f2" value="${addDays(s0, 27)}"></label>
         <span class="sp"></span><button class="btn" data-k="copy">${icon("copy", "sm")}複製全部文字</button><button class="btn" data-k="xlsx">${icon("download", "sm")}下載 Excel</button></div>
-      <div class="callout mb8">${icon("info", "sm")} 只有人數、次數、比例和班級數，不會出現孩子和老師的姓名。引用「分享的瞬間」前，請再看一次句子裡有沒有孩子的名字。</div>
+      <div class="callout mb8">${icon("info", "sm")} 只有人數、次數、比例和班級數，不會出現孩子和老師的姓名。「分享的瞬間」裡的孩子和老師名字會自動換成「○○」；綽號或小名比對不到，引用前請再看一次。</div>
       <div id="ae-out"></div></div>`);
     let sec = [], label = "";
     const draw = () => {
