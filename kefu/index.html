@@ -330,6 +330,23 @@ table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size
 .risk.stable { background: var(--good-soft); color: var(--good); }
 .ae-list { margin: 0; padding-left: 18px; line-height: 1.9; }
 .ae-list li.sub { list-style: circle; margin-left: 20px; }
+.care-box { border: 1px solid var(--accent-line); background: var(--accent-soft); border-radius: 10px; padding: 0; }
+.care-box > summary { cursor: pointer; padding: 10px 14px; font-weight: 600; list-style: none; }
+.care-box > summary::-webkit-details-marker { display: none; }
+.care-list { display: grid; gap: 12px; padding: 0 14px 4px; }
+.care-foot { padding: 6px 14px 12px; }
+.care-card { background: var(--surface); border: 1px solid var(--line-2); border-left: 3px solid var(--accent); border-radius: 8px; padding: 14px 16px; line-height: 1.8; font-size: 14px; }
+.care-cat { font-size: 12px; color: var(--muted); }
+.care-card h4 { margin: 2px 0 8px; font-size: 16px; }
+.care-kid { font-size: 13px; font-weight: 400; color: var(--ink-2); margin-left: 8px; }
+.care-sec { margin-top: 6px; }
+.care-sec > b, .care-note > b { display: block; font-size: 13px; color: var(--accent); }
+.care-sec p, .care-note p { margin: 2px 0; }
+.care-sec ul { margin: 4px 0 0; padding-left: 20px; }
+.care-note { margin: 10px 0 8px; padding: 8px 12px; border-radius: 6px; background: var(--warn-soft); font-size: 13px; }
+.care-note > b { color: var(--ink); }
+.care-ed { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+@media (max-width: 760px) { .care-ed { grid-template-columns: 1fr; } }
 .ks-fam { display: flex; height: 22px; border-radius: 6px; overflow: hidden; margin-bottom: 12px; font-size: 12px; color: #fff; }
 .ks-fam span { display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; }
 .ks-tbl { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
@@ -7253,6 +7270,25 @@ var XLSX={};function make_xlsx_lib(a){a.version="0.18.5",a.style_version="1.2.0"
     await commit([{ table: "reflections", row }]);
     return { row: getRow("reflections", row.id), version: DB.version };
   }
+  async function saveTalk(it) {
+    const tid = DB.me?.role === "teacher" ? String(DB.me.teacherId || "") : "";
+    if (!tid) throw new DbError("只有課輔老師可以使用");
+    if (!reflectReady()) throw new DbError("雲端主機還沒更新，暫時不能使用，請通知督導重新部署 Apps Script");
+    const date = String(it.date || ""), cid = String(it.classId || ""), card2 = String(it.card || "");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !cid || !card2) throw new DbError("缺少課堂資料");
+    const topic = ["課堂", "某位孩子", "我自己的狀態"].includes(it.topic) ? it.topic : "";
+    const id = `RF-${tid}~M-talk-${date}-${cid}-${card2}`, old = getRow("reflections", id);
+    await commit([{ table: "reflections", row: { id, teacherId: tid, kind: "想聊聊", month: date, semesterId: String(it.semesterId || ""), gathering: cid, family: String(it.studentId || ""), card: card2, moment: old?.moment || "", needs: topic, share: "", text: old?.text || "", by: DB.me?.name || "" } }]);
+    return { row: getRow("reflections", id), version: DB.version };
+  }
+  async function setTalkStatus(it) {
+    if (!isSupervisor()) throw new DbError("只有社工／督導可以更新");
+    const old = getRow("reflections", String(it.id || ""));
+    if (!old || old.kind !== "想聊聊") throw new DbError("找不到這筆");
+    const st = ["", "聯絡中", "已聯絡"].includes(it.status) ? it.status : "";
+    await commit([{ table: "reflections", row: { ...old, moment: st, text: st ? old.text || DB.me?.name || "" : "", by: DB.me?.name || "" } }]);
+    return { ok: true, version: DB.version };
+  }
   async function saveLetterNote(it) {
     if (!isSupervisor()) throw new DbError("只有社工／督導可以寫學期留言");
     if (!reflectReady()) throw new DbError("雲端主機還沒更新，請重新部署 Apps Script");
@@ -8059,6 +8095,10 @@ var XLSX={};function make_xlsx_lib(a){a.version="0.18.5",a.style_version="1.2.0"
           return saveReflection(b);
         case "/api/reflect/letter":
           return saveLetterNote(b);
+        case "/api/talk/save":
+          return saveTalk(b);
+        case "/api/talk/status":
+          return setTalkStatus(b);
         case "/api/leave/save":
           return saveLeave(b);
         case "/api/leave/delete":
@@ -9120,6 +9160,7 @@ var XLSX={};function make_xlsx_lib(a){a.version="0.18.5",a.style_version="1.2.0"
     ["forum", "課輔論壇", "老師之間的發文與回覆"],
     ["resources", "據點資源", "教具、桌遊等資源清單"],
     ["gathering", "月聚會", "老師每月的小問卷（牌卡、想留下的瞬間、需要的支持）與聚會素材"],
+    ["care", "課輔路上的小提醒（預設關閉）", "老師送出課後紀錄後的陪伴小卡、「想跟社工聊聊」與社工總覽的「老師想聊聊」"],
     ["ai", "AI 潤稿（預設關閉）", "把老師紀錄送到 Google Gemini 潤飾；需完成付費設定與總會同意，雲端主機也要設定金鑰"]
   ];
   var oldDraft = (kind, cid, date) => `draft:${kind}:${cid}:${date}`;
@@ -9129,7 +9170,7 @@ var XLSX={};function make_xlsx_lib(a){a.version="0.18.5",a.style_version="1.2.0"
     LS.del(draftKey(kind, cid, date));
     LS.del(oldDraft(kind, cid, date));
   }
-  var featureOn = (id) => id === "ai" ? S.settings?.aiEnabled === true : !(S.settings?.featuresOff || []).includes(id);
+  var featureOn = (id) => id === "ai" ? S.settings?.aiEnabled === true : id === "care" ? S.settings?.careEnabled === true : !(S.settings?.featuresOff || []).includes(id);
   function isSupervisor2() {
     return !S.who || S.who.role !== "teacher";
   }
@@ -13429,7 +13470,7 @@ ${lines.join("\n")}`;
         <div class="card stat ${tOver.length ? "stat-bad" : ""}"><div class="label">${icon("check", "sm")}${sup ? "老師待完成" : "待完成"}</div><div class="value">${tNow.length}<small>項</small></div>
           <div class="foot">${tOver.length ? `逾期 ${tOver.length} 項` : "沒有逾期"}${sup ? "" : `・之後要做 ${allTodos.length - tNow.length}`}</div></div>
       </div>
-      ${sup ? `<div class="mt16">${teacherTodoTable(today3)}</div>` : ""}
+      ${sup ? `<div class="mt16">${teacherTodoTable(today3)}</div>` : ""}${talkBoard()}
       <div class="grid g-main mt16">
         <div class="stack gap16">
           <div class="card"><div class="card-head"><h3>今天的課堂</h3><span class="sub">${mdw(today3)}</span><span class="sp"></span>
@@ -13468,6 +13509,7 @@ ${lines.join("\n")}`;
         </div>
       </div>`;
       bindSetup(ctx.el);
+      bindTalk(ctx);
       ctx.el.querySelectorAll("[data-todo-t]").forEach((tr) => tr.onclick = () => {
         const tid = tr.dataset.todoT, name = get("teachers", tid)?.name || "";
         openModal({ title: `${name} 待完成的表單`, body: todoCard(formTodos(tid, today3), { title: "待完成的表單", who: name }), buttons: [{ text: "關閉", value: true, primary: true }] });
@@ -14887,7 +14929,7 @@ ${lines.join("\n")}`;
       <a href="#/record?class=${x.cls.id}&date=${x.date}" onclick="event.stopPropagation()">${isSupervisor2() ? "查看" : "前往填寫"} ›</a></div>`;
     } else {
       const early = isSupervisor2() && !classEnded(x.cls.id, x.date, x.session);
-      meta = `<div class="jcard-meta">${early ? `<span class="chip critical">還沒下課就已${autoSeen(x.session) ? "匯入成「已送出・已看過」" : "送出"}</span><button class="btn sm" data-unsub="${x.session.id}">${icon("refresh", "sm")}改回未送出</button>` : ""}${x.session.pendingEdit === "是" ? '<span class="chip warn">送出後有修改</span>' : ""}${selAsk(x.session) ? '<span class="chip warn">SEL 提問待回覆</span>' : x.session.selActivity ? '<span class="chip outline">SEL</span>' : ""}<span>出席 ${att.attended}/${att.total || att.marked}</span><span>・事件 ${incs}</span>
+      meta = `<div class="jcard-meta">${talkChip(x.session)}${early ? `<span class="chip critical">還沒下課就已${autoSeen(x.session) ? "匯入成「已送出・已看過」" : "送出"}</span><button class="btn sm" data-unsub="${x.session.id}">${icon("refresh", "sm")}改回未送出</button>` : ""}${x.session.pendingEdit === "是" ? '<span class="chip warn">送出後有修改</span>' : ""}${selAsk(x.session) ? '<span class="chip warn">SEL 提問待回覆</span>' : x.session.selActivity ? '<span class="chip outline">SEL</span>' : ""}<span>出席 ${att.attended}/${att.total || att.marked}</span><span>・事件 ${incs}</span>
       <span>・老師：${moodText(x.session.mood)}</span><span class="muted">${open.has(x.cls.id) ? "▾ 收合" : "▸ 展開"}</span></div>`;
     }
     const cls = { pending: "pending", done: "done", unsent: st9.key === "draft" ? "unsent draft" : "unsent" }[b] + (b === "unsent" && lateUnsent(x.cls.id, x.date, x.session, x.slot) ? " late" : "");
@@ -16038,6 +16080,196 @@ ${lines.join("\n")}`;
     });
   }
 
+  // 課輔路上的小提醒（陪伴卡）：老師送出課後紀錄後，依勾選的狀況給一到兩張小卡
+  var CARE_DEFAULT = [{"id": "01", "cat": "理解孩子", "title": "干擾他人", "lead": "看見", "see": "當孩子一直找同學說話，或做一些引起別人注意的事情時，我們可以想想，孩子是不是很希望有人注意到他？", "a": "安排孩子可以參與的任務，例如收作業、發學習單、協助點名，讓他有機會用適當的方式被看見。", "b": "和孩子約定一個彼此知道的小暗號，讓老師不用一直在全班面前提醒他。", "think": "孩子通常在什麼時候開始干擾別人？當時老師正在做什麼？孩子又正在做什麼？", "trig": {"behav": ["干擾他人"]}}, {"id": "02", "cat": "理解孩子", "title": "情緒起伏大", "lead": "看見", "see": "有些孩子前一刻還好好的，下一刻就因為一件小事生氣了。對孩子來說，那件事情也許不像我們看到的那麼小。", "a": "上課前花一點時間了解孩子今天的心情，可以運用情緒牌卡或情緒溫度計。", "b": "孩子情緒很大時，先不用急著講道理。可以陪他慢慢呼吸，或讓他在安全、有人照看的空間休息一下，等他準備好了再談。", "think": "孩子每次情緒上來之前，有沒有一些相似的情境？例如輸了遊戲、被糾正，或事情跟他原本想的不一樣？", "trig": {"behav": ["情緒起伏大"]}}, {"id": "03", "cat": "理解孩子", "title": "不當言語", "lead": "看見", "see": "有時候孩子罵了別人，卻會告訴我們：「我只是開玩笑！」孩子可能已經習慣這樣的說話方式，沒有意識到自己覺得好笑的事情，對別人來說可能是一種傷害。", "a": "除了提醒孩子不能這樣說，也可以問他：「你剛剛想表達的是什麼？如果不用這句話，還可以怎麼說？」", "b": "平常就帶著孩子練習表達自己的不舒服，也讓孩子學習在別人說不舒服的時候停下來。", "think": "孩子是在什麼樣的情境中說出這些話？說的人與聽的人，各自有什麼樣的反應？", "note": "若出現持續針對特定孩子的辱罵，或涉及身體、性別、性羞辱等不當言語，請立即告知社工及學校，依相關程序處理。", "trig": {"behav": ["不當言語"]}}, {"id": "18", "cat": "理解孩子", "title": "與同儕衝突", "lead": "看見", "see": "孩子在與同學相處的過程中，也正在學習怎麼表達自己的想法、面對不同的意見，以及處理自己的情緒。", "a": "先停止衝突，確認安全，等孩子情緒比較穩定後，再分別聽聽他們怎麼看待這件事情。", "b": "陪孩子練習下次遇到類似的情況，可以怎麼表達自己的想法與需求。", "think": "孩子之間的衝突經常發生在什麼情境？是爭取物品、遊戲輸贏，還是彼此的說話方式？", "note": "若涉及受傷、持續欺負或疑似霸凌，請立即告知社工及學校。", "trig": {"behav": ["與同儕衝突"]}}, {"id": "19", "cat": "理解孩子", "title": "擅自離座", "lead": "看見", "see": "當孩子一直離開座位時，除了提醒他坐好，我們也可以觀察，他是需要活動一下身體、被其他事情吸引，還是遇到了學習上的困難？", "a": "在學習活動之間安排短時間的伸展或活動。", "b": "和孩子約定完成多少學習任務後，可以起來喝水或活動一下。", "think": "孩子在哪些活動中比較能坐在自己的位置上？這些活動有什麼共同的地方？", "trig": {"behav": ["擅自離座"]}}, {"id": "20", "cat": "理解孩子", "title": "不聽從指令", "lead": "看見", "see": "有時候我們以為自己已經說得很清楚了，但孩子不一定真的聽進去，也不一定知道接下來要做什麼。", "a": "靠近孩子，確認他有注意到老師，再給予簡短、明確的指令，一次說一件事情。", "b": "請孩子說說看接下來要做什麼，確認彼此的理解是否一樣。", "think": "孩子是沒有聽到、沒有聽懂、忘記了，還是對這個要求有不同的想法？", "trig": {"behav": ["不聽從指令"]}}, {"id": "04", "cat": "學習陪伴", "title": "陪伴下能做，卻無法獨立", "lead": "看見", "see": "有些孩子，老師坐在旁邊的時候都會寫，可是老師一離開，他就停下來了。我們可以想想，孩子需要的是再教一次，還是需要慢慢建立自己完成任務的能力與信心？", "a": "從老師示範、一起完成，到孩子自己完成，慢慢減少老師給予的協助。", "b": "教孩子遇到不會的題目時，可以先看看例題、圈出關鍵字，或先完成自己會的題目。", "think": "孩子是真的不會，還是不確定自己做得對不對？今天有沒有哪個小部分，是他已經可以自己完成的？", "trig": {"learn": ["需要個別指導", "專注不足"]}}, {"id": "05", "cat": "學習陪伴", "title": "學習意願低", "lead": "看見", "see": "當孩子一拿到作業就說「我不會」、「我不要寫」時，我們可以先想想，過去的學習經驗讓孩子對學習有什麼樣的感受？\n有些孩子不是不想學，而是已經有太多學不會的經驗。", "a": "先從孩子比較有把握的題目開始，讓他在課堂一開始就有成功的經驗。", "b": "在可以調整的範圍內，讓孩子選擇先完成哪一題或哪一項任務。", "think": "這個孩子有沒有曾經很認真、很投入地完成某件事情？當時的學習方式和現在有什麼不一樣？", "trig": {"learn": ["學習意願低"]}}, {"id": "06", "cat": "學習陪伴", "title": "觀念不清、進度落後", "lead": "看見", "see": "當我們教了很多次，孩子還是不會的時候，也許需要做的不是再教一次，而是往前找一找，看看孩子到底從哪裡開始不懂。", "a": "回到更基礎的學習內容，找出孩子真正卡住的地方。", "b": "請孩子說說看自己是怎麼想的，除了看答案，也試著理解孩子解題的過程。", "aList": ["數學：不會直式乘法，是否與乘法概念或九九乘法有關？", "國語：閱讀困難，是否與注音拼讀或識字能力有關？", "英語：記不住單字，是否需要再建立字母與發音的連結？"], "think": "孩子每次錯的地方是不是很相似？我們能不能從這些錯誤中找到真正的學習卡點？", "trig": {"learn": ["觀念不清", "進度落後"]}}, {"id": "21", "cat": "學習陪伴", "title": "粗心", "lead": "看見", "see": "當孩子明明會寫，卻經常寫錯時，除了提醒他要細心，我們也可以陪他找出自己容易出錯的地方。", "a": "和孩子一起整理常出現的錯誤，例如漏題、抄錯數字、看錯符號或忘記單位。", "b": "教孩子一個具體的檢查方法，而不只是告訴他「寫完要檢查」。", "think": "孩子每次出錯的方式是不是很相似？這些錯誤真的是粗心，還是有些觀念其實沒有弄懂？", "trig": {"learn": ["粗心"]}}, {"id": "07", "cat": "情緒理解", "title": "興奮過頭", "lead": "看見", "see": "孩子很開心是一件好事，但有時候太興奮了，會影響自己或其他人的學習。我們要陪孩子練習的，不是不要這麼開心，而是學習在不同情境下調整自己的狀態。", "a": "平常就和孩子一起練習音量等級，讓孩子知道不同活動適合什麼樣的音量。", "b": "在遊戲或比較熱鬧的活動結束後，安排一小段轉換時間，例如伸展、喝水、慢呼吸，再回到學習活動。", "think": "孩子通常在哪些活動之後特別難安靜下來？我們是不是可以多留一點轉換的時間？", "trig": {"hard": ["興奮過頭"]}}, {"id": "08", "cat": "情緒理解", "title": "悶悶", "lead": "看見", "see": "有些孩子心情不好的時候會大聲表達，有些孩子卻會變得很安靜。安靜的孩子不一定沒有事情，只是比較不容易被我們注意到。", "a": "不一定要孩子馬上說出發生了什麼，可以透過情緒牌卡、表情圖或小紙條來表達。", "b": "找個適合的時間問孩子：「我發現你今天好像比較安靜，還好嗎？如果你想說，我可以聽你說。」", "think": "孩子是一進教室就悶悶的，還是在課堂中發生了什麼事情之後，才有這樣的變化？", "note": "如果連續幾堂課都觀察到類似的狀況，記得跟社工分享。", "trig": {"hard": ["悶悶"]}}, {"id": "09", "cat": "情緒理解", "title": "厭煩", "lead": "看見", "see": "當孩子開始說「好無聊」、「怎麼又要寫」時，除了提醒他完成學習任務，我們也可以回頭看看，孩子正在經歷什麼樣的學習過程。", "a": "在不改變學習目標的情況下，換一種練習方式，例如小白板、口頭問答或同儕互考。", "b": "將比較長的任務分成幾個小部分，或讓孩子決定完成任務的順序。", "think": "孩子厭煩的是學習內容、練習方式、時間太長，還是他其實已經遇到了學習上的困難？", "trig": {"hard": ["厭煩"]}}, {"id": "22", "cat": "情緒理解", "title": "緊張", "lead": "看見", "see": "有些孩子在回答問題、上台分享，或面對不熟悉的學習任務時，會因為緊張而不知道該怎麼開始。", "a": "提前告訴孩子接下來會進行什麼活動，讓他有心理準備。", "b": "讓孩子先在比較沒有壓力的情況下練習，例如先說給老師聽，再試著與同學分享。", "think": "孩子在什麼情境中特別容易緊張？我們可以怎麼安排，讓他比較有安全感？", "trig": {"hard": ["緊張"]}}, {"id": "23", "cat": "情緒理解", "title": "害怕", "lead": "看見", "see": "有些事情在大人眼中可能沒有什麼，但對孩子來說，可能需要很大的勇氣才能面對。", "a": "先了解孩子害怕的是什麼，不急著告訴他「這有什麼好怕的」。", "b": "確認情境是安全的，在孩子可以接受的範圍內，陪著他從一個比較容易的小步驟開始。", "think": "孩子需要的是更多的準備、有人陪伴，還是目前的情境真的讓他感到不安全？", "trig": {"hard": ["害怕"]}}, {"id": "24", "cat": "情緒理解", "title": "怕被罵", "lead": "看見", "see": "有些孩子做錯事情的第一個反應，不是想辦法解決，而是趕快道歉、把東西藏起來，或觀察老師是不是生氣了。我們可以多了解孩子過去面對錯誤的經驗。", "a": "當孩子寫錯或做錯事情時，先陪他看看發生了什麼，以及接下來可以怎麼做。", "b": "讓孩子知道，遇到不會的事情、犯錯或需要幫忙時，都可以告訴老師。", "think": "孩子在什麼情況下特別怕被罵？我們平常回應孩子錯誤的方式，會帶給他什麼樣的感受？", "trig": {"hard": ["怕被罵"]}}, {"id": "25", "cat": "情緒理解", "title": "委屈", "lead": "看見", "see": "有時候孩子在意的，不一定只是事情的結果，而是覺得自己的想法沒有被聽見，或覺得自己被誤會了。", "a": "給孩子一點時間說說自己看到的事情，不急著判斷誰對誰錯。", "b": "讓孩子知道老師有聽到他的感受，再一起看看這件事情可以怎麼處理。", "think": "在這件事情中，有沒有什麼是孩子很想讓我們知道，卻一直沒有機會說出來的？", "trig": {"hard": ["委屈"]}}, {"id": "26", "cat": "情緒理解", "title": "失望", "lead": "看見", "see": "當孩子很期待一件事情，最後卻沒有得到自己想要的結果，失望是很自然的感受。", "a": "先理解孩子原本期待的是什麼，不急著要他想開一點。", "b": "等孩子比較能接受這個結果後，再陪他看看，接下來還有哪些可以做的事情。", "think": "孩子原本對這件事情有什麼期待？這份期待讓我們更認識了孩子的哪些需求？", "trig": {"hard": ["失望"]}}, {"id": "27", "cat": "情緒理解", "title": "低落", "lead": "看見", "see": "當孩子比平常更沒有精神，對原本喜歡的活動也提不起興趣時，我們可以多留意一下孩子最近的生活與情緒變化。", "a": "找個適合的時間關心孩子，讓他知道有需要的時候可以找老師聊聊。", "b": "視孩子當天的狀態調整學習任務，先陪他完成能力範圍內可以做到的事情。", "think": "孩子最近的狀態和平常有什麼不同？是今天才出現，還是已經持續一段時間？", "note": "若孩子持續低落或明顯影響日常生活，請告知社工。若出現傷害自己的言語或行為，應立即確認安全並聯繫社工及學校。", "trig": {"hard": ["低落"]}}, {"id": "28", "cat": "情緒理解", "title": "生氣", "lead": "看見", "see": "生氣本身沒有錯，但孩子需要慢慢學習，當自己很生氣的時候，可以怎麼表達，而不傷害自己或別人。", "a": "當孩子情緒很大的時候，先減少刺激、確認安全，等孩子比較平靜後再談。", "b": "平常就陪孩子練習生氣時可以做的事情，例如慢呼吸、暫時離開衝突現場，或說出自己的不舒服。", "think": "孩子每次生氣之前，通常發生了什麼事情？有沒有一些身體或行為上的變化，是老師可以提早注意到的？", "trig": {"hard": ["生氣"]}}, {"id": "29", "cat": "情緒理解", "title": "拒絕", "lead": "看見", "see": "當孩子說「我不要」的時候，除了提醒他應該完成的事情，我們也可以想想，他不願意參與的原因是什麼。", "a": "先了解孩子拒絕的是學習內容、進行方式，還是當下的身心狀態。", "b": "在合宜的學習目標與班級規範下，提供一些孩子可以選擇的空間，陪他從一個小步驟開始。", "think": "孩子拒絕的是這件事情本身，還是他過去在做這件事情時，有過一些不好的經驗？", "trig": {"hard": ["拒絕"]}}, {"id": "10-1", "cat": "看見優勢", "title": "自豪", "lead": "看見", "see": "當孩子很得意地拿著作業告訴你：「老師，你看，我自己寫完了！」這些都是值得我們記下來的時刻。", "a": "除了告訴孩子很棒，也讓孩子知道自己做到了什麼，以及他是怎麼做到的。", "think": "今天的課堂中，有什麼事情讓孩子對自己感到滿意？我們可以怎麼創造更多這樣的機會？", "trig": {"good": ["自豪"]}}, {"id": "10-2", "cat": "看見優勢", "title": "放鬆", "lead": "看見", "see": "對有些孩子來說，能夠在教室裡自在地學習、不害怕犯錯、遇到問題敢開口問老師，本身就是一件很不容易的事情。", "a": "留意今天的課堂中，哪些活動、互動方式或課程安排，讓孩子的狀態比較放鬆。", "think": "今天有什麼地方，讓孩子可以安心地做自己？這些經驗能不能帶到下一次的課堂中？", "trig": {"good": ["放鬆"]}}, {"id": "10-3", "cat": "看見優勢", "title": "開心", "lead": "看見", "see": "孩子今天很開心，是因為玩了喜歡的遊戲、完成原本不會的題目、和同學有很好的互動，還是因為跟老師分享了一件生活中的小事？\n每一種開心，都讓我們有機會更認識這個孩子。", "a": "除了記錄孩子今天很開心，也試著記下一件讓他開心的事情。", "think": "今天孩子的笑容，讓你對這個孩子有了什麼新的認識？", "trig": {"good": ["開心"]}}, {"id": "11", "cat": "老師陪伴", "title": "今天的課堂不太順利", "lead": "想跟你說", "see": "不是每一堂課都會像我們預期的一樣順利，有時候即使認真備課、做了很多準備，到了現場還是會遇到很多意想不到的事情。\n辛苦的一堂課，每一位老師都會遇到。", "a": "如果你還有一點力氣，可以回想一下，今天有沒有哪個小小的時刻，孩子其實有給你一些回應？\n如果今天真的很累，也可以先讓自己好好休息。", "think": "今天的課堂，有沒有什麼事情是你希望有人可以一起討論、一起想辦法的？\n不用每件事情都自己想辦法，記得你還有我們。", "btn": "想跟社工聊聊", "trig": {"mood": ["不太好", "很糟"]}}, {"id": "12", "cat": "老師陪伴", "title": "不知不覺，已經開課一個月了", "lead": "想跟你說", "see": "經過這幾個星期的相處，你可能開始發現，每個孩子都有不同的個性、學習方式，以及需要我們陪伴的地方。\n也可能發現，有些原本想得很簡單的事情，實際做起來並沒有那麼容易。\n這些都是我們在陪伴孩子的過程中，慢慢累積的經驗。", "a": "回頭看看第一週的課輔日誌，想想現在的你，是不是已經比剛開課的時候，更了解班上的某一個孩子了？", "think": "這一個月，除了孩子的改變，你有沒有看見自己也有一些不一樣了？\n有些成長不一定很明顯，但並不代表它沒有發生。", "trig": {"week": 4}}, {"id": "13", "cat": "一起想辦法", "title": "興奮過頭＋干擾他人", "lead": "看見", "see": "有時候孩子太興奮了，自己還沒有辦法慢慢安靜下來，就開始找同學說話、碰別人的東西，或做出一些影響課堂的行為。", "a": "先陪孩子把自己的狀態調整回來，再和孩子談剛剛的行為。可以運用音量等級、慢呼吸或簡單的伸展活動。", "think": "孩子的干擾行為，通常是在比較熱鬧的活動之後出現，還是在一般的學習過程中也經常出現？", "trig": {"combo": [["hard", "興奮過頭"], ["behav", "干擾他人"]]}}, {"id": "14", "cat": "一起想辦法", "title": "悶悶＋學習意願低", "lead": "看見", "see": "當孩子心裡有一些事情，卻不知道怎麼說出來的時候，可能也比較沒有力氣投入眼前的學習。\n這時候，一直催促孩子完成作業，不一定能幫助他進入學習的狀態。", "a": "先關心一下孩子今天的心情，不急著要求他說出原因。等孩子比較準備好了，再陪他從一個比較簡單的學習任務開始。", "think": "孩子平常也是這樣的學習狀態嗎？還是最近才開始有這樣的變化？", "note": "如果連續兩堂課都觀察到類似的狀況，記得跟社工分享。", "trig": {"combo": [["hard", "悶悶"], ["learn", "學習意願低"]]}}, {"id": "15", "cat": "一起想辦法", "title": "情緒起伏大＋與同儕衝突", "lead": "看見", "see": "當孩子情緒很大的時候，有時候還來不及想清楚，就已經說出了傷人的話，或做出了傷害別人的行為。\n理解孩子的情緒，不代表我們接受孩子傷害別人的行為。", "a": "先停止衝突，確認孩子的安全，讓孩子在有人照看的情況下分開冷靜。等彼此的情緒比較穩定後，再了解發生了什麼事情、對彼此造成什麼影響，以及下次遇到類似情況可以怎麼做。", "think": "孩子之間的衝突，有沒有經常發生在某些活動、分組方式或特定的互動情境中？有哪些地方是我們可以事先調整的？", "note": "若涉及受傷、持續欺負或疑似校園安全事件，請立即告知社工及學校，依相關程序處理。", "trig": {"combo": [["behav", "情緒起伏大"], ["behav", "與同儕衝突"]]}}, {"id": "16", "cat": "一起想辦法", "title": "厭煩＋專注不足", "lead": "看見", "see": "當我們發現孩子一邊寫作業、一邊玩橡皮擦，不斷離開座位，或一直問「還要寫多久」，也許可以看看，目前的學習任務是不是已經超過孩子現階段可以專注的時間。", "a": "將原本比較長的任務分成幾個小部分，讓孩子知道自己現在要完成什麼、完成多少，以及什麼時候可以稍微休息。", "think": "在不同的活動中，孩子可以維持專注的時間是不是不一樣？什麼樣的學習方式比較能幫助這個孩子投入？", "trig": {"combo": [["hard", "厭煩"], ["learn", "專注不足"]]}}, {"id": "17", "cat": "一起想辦法", "title": "最近，你好像經常注意到這個孩子", "lead": "看見", "see": "從這幾次的課輔日誌中，發現你持續留意到這個孩子的一些狀況。\n謝謝你願意記錄這些事情，這些日常的觀察，都是我們更了解孩子的重要線索。", "a": "找個時間跟社工聊聊這個孩子最近的狀況，我們可以一起整理這些觀察，看看孩子需要什麼樣的協助，也看看老師需要什麼樣的支持。", "think": "這幾次觀察到的狀況，有沒有一些共同的地方？例如發生的時間、學習科目、課堂活動、同儕互動，或孩子最近的生活變化。\n不一定要等到事情變得很嚴重，我們才開始討論。", "btn": "想跟社工一起討論", "trig": {"streak": 3}}];
+  var CARE_FIELDS = [["title", "卡片標題"], ["see", "看見／想跟你說"], ["a", "可以試試看 A"], ["b", "可以試試看 B"], ["think", "想一想"], ["note", "給老師的小提醒"]];
+  var careOn = () => featureOn("care");
+  var careCards = () => {
+    const ov = S.settings?.careCards || {};
+    return CARE_DEFAULT.map((c) => ({ ...c, ...ov[c.id] || {}, id: c.id, cat: c.cat, lead: c.lead, trig: c.trig, aList: c.aList, btn: c.btn }));
+  };
+  var CARE_NOW = null;
+  var careSplit = (v) => String(v || "").split(/[、,，]/).map((x) => x.trim()).filter((x) => x && x !== EMO_NONE);
+  var careKey = (k) => `care:${S.settings?.dbId || "-"}:${myTeacherId() || "-"}:${k}`;
+  var careWords = (r) => ({ behav: careSplit(r.behaviorTags), learn: careSplit(r.learningTags), hard: careSplit(r.emoHard), good: careSplit(r.emoGood) });
+  var careHere = (r) => ["出席", "遲到", "早退"].includes(r.attendance);
+  function careStreak(cid, date) {
+    const ss = (S.idx.sessionsByClass.get(cid) || []).filter((s) => s.submit === "已送出" && s.date <= date).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
+    if (ss.length < 3 || ss[0].date !== date) return null;
+    const per = ss.map((s) => {
+      const m = /* @__PURE__ */ new Map();
+      for (const r of S.idx.recordsBySession.get(s.id) || []) {
+        if (!careHere(r)) continue;
+        const w = careWords(r);
+        m.set(r.studentId, /* @__PURE__ */ new Set([...w.behav, ...w.learn, ...w.hard]));
+      }
+      return m;
+    });
+    for (const [kid, set] of per[0]) for (const w of set) if (per[1].get(kid)?.has(w) && per[2].get(kid)?.has(w)) return { kid, word: w };
+    return null;
+  }
+  function carePick(cid, date) {
+    const s = sessionFor(cid, date);
+    if (!s) return [];
+    const cards = careCards().filter((c) => !c.off);
+    const today3 = todayISO(), seen = LS.get(careKey("seen"), {}) || {};
+    const urgent = (c) => /傷害自己/.test(c.note || "");
+    const ok = (x) => urgent(x.c) || !seen[x.key || x.c.id] || addDays2(seen[x.key || x.c.id], 7) <= today3;
+    const recs = (S.idx.recordsBySession.get(s.id) || []).filter(careHere);
+    const cnt = { behav: /* @__PURE__ */ new Map(), learn: /* @__PURE__ */ new Map(), hard: /* @__PURE__ */ new Map(), good: /* @__PURE__ */ new Map() };
+    const perKid = [];
+    for (const r of recs) {
+      const w = careWords(r);
+      perKid.push(w);
+      for (const k of Object.keys(cnt)) for (const x of w[k]) cnt[k].set(x, (cnt[k].get(x) || 0) + 1);
+    }
+    const prob = [], good = [];
+    const push = (list, c, n, extra = {}) => { if (c && n > 0 && !list.some((x) => x.c.id === c.id)) list.push({ c, n, ...extra }); };
+    for (const c of cards) if (c.trig?.mood?.includes(s.mood)) push(prob, c, 1999);
+    const w4 = cards.find((c) => c.trig?.week);
+    if (w4 && weekNo(date) === w4.trig.week && !LS.get(careKey(`week:${S.semester}`))) push(prob, w4, 998, { week: true });
+    const st = careStreak(cid, date), c17 = cards.find((c) => c.trig?.streak);
+    if (st && c17) push(prob, c17, 997, { kid: st.kid, key: `${c17.id}:${st.kid}` });
+    for (const c of cards) if (c.trig?.combo) push(prob, c, 500 + perKid.filter((w) => c.trig.combo.every(([k, x]) => w[k].includes(x))).length, { combo: true, n0: perKid.filter((w) => c.trig.combo.every(([k, x]) => w[k].includes(x))).length });
+    for (let i = prob.length - 1; i >= 0; i--) if (prob[i].combo && !prob[i].n0) prob.splice(i, 1);
+    for (const c of cards) for (const k of ["behav", "learn", "hard"]) if (c.trig?.[k]) {
+      const n = c.trig[k].reduce((a, x) => a + (cnt[k].get(x) || 0), 0);
+      push(prob, c, n && urgent(c) ? 990 + n : n);
+    }
+    for (const c of cards) if (c.trig?.good) push(good, c, c.trig.good.reduce((a, x) => a + (cnt.good.get(x) || 0), 0));
+    const P = prob.sort((a, b) => b.n - a.n).filter(ok), G = good.sort((a, b) => b.n - a.n).filter(ok);
+    const out = P.slice(0, 1);
+    const words = (c) => [...Object.values(c.trig || {}).flat(2)].map(String);
+    if (G[0]) out.push(G[0]);
+    else {
+      const used = out[0]?.combo ? words(out[0].c) : [];
+      const nx = P.slice(1).find((x) => !words(x.c).some((w) => used.includes(w)));
+      if (nx) out.push(nx);
+    }
+    if (!out.length && G[0]) out.push(G[0]);
+    return out.slice(0, 2);
+  }
+  function careSeen() {
+    if (!CARE_NOW || CARE_NOW.marked) return;
+    CARE_NOW.marked = true;
+    const seen = LS.get(careKey("seen"), {}) || {}, ab = LS.get(careKey("ab"), {}) || {}, today3 = todayISO();
+    for (const x of CARE_NOW.list) {
+      seen[x.key || x.c.id] = today3;
+      ab[x.c.id] = (ab[x.c.id] || 0) + 1;
+      if (x.week) LS.set(careKey(`week:${S.semester}`), today3);
+    }
+    LS.set(careKey("seen"), seen);
+    LS.set(careKey("ab"), ab);
+  }
+  var careParas = (t) => String(t || "").split("\n").map((p) => p.trim()).filter(Boolean).map((p) => `<p>${esc(p)}</p>`).join("");
+  function careCardHtml(x, opts = {}) {
+    const c = x.c, ab = opts.preview ? {} : LS.get(careKey("ab"), {}) || {};
+    const useB = opts.useB ?? (!!c.b && (ab[c.id] || 0) % 2 === 1);
+    const kid = x.kid ? get("students", x.kid)?.name || "" : "";
+    return `<div class="care-card"><div class="care-cat">課輔路上的小提醒｜${esc(c.cat)}</div><h4>${esc(c.title)}${kid ? `<span class="care-kid">${esc(kid)}</span>` : ""}</h4>
+      <div class="care-sec"><b>${esc(c.lead || "看見")}</b>${careParas(c.see)}</div>
+      <div class="care-sec"><b>可以試試看</b>${careParas(useB ? c.b : c.a)}${!useB && c.aList?.length ? `<ul>${c.aList.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}</div>
+      ${c.think ? `<div class="care-sec"><b>想一想</b>${careParas(c.think)}</div>` : ""}
+      ${c.note ? `<div class="care-note"><b>給老師的小提醒</b>${careParas(c.note)}</div>` : ""}
+      ${c.btn ? opts.preview ? `<span class="btn sm">${icon("message", "sm")}${esc(c.btn)}</span>` : x.talked ? `<span class="chip good">${icon("check", "sm")}已經告訴社工了</span>` : `<button class="btn sm" data-care-talk="${esc(c.id)}" data-kid="${esc(x.kid || "")}">${icon("message", "sm")}${esc(c.btn)}</button>` : ""}</div>`;
+  }
+  function careBarHtml() {
+    if (!careOn() || isSupervisor2() || !CARE_NOW || CARE_NOW.cid !== rs.cid || CARE_NOW.date !== rs.date || !CARE_NOW.list.length) return "";
+    const n = CARE_NOW.list.length;
+    return `<details class="care-box mb8" id="care-box" ${CARE_NOW.marked ? "open" : ""}><summary>${icon("heart", "sm")} 有 ${n === 1 ? "一" : "兩"}張小卡給你<span class="small muted">　課輔路上的小提醒・想看再點開</span></summary>
+      <div class="care-list">${CARE_NOW.list.map((x) => careCardHtml(x)).join("")}</div>
+      <div class="small muted care-foot">雲科大分校社工團隊寫給大家的小提醒；系統不會記錄你看了哪張卡，也不影響任何評估。</div></details>`;
+  }
+  async function careTalk(btn) {
+    const cardId = btn.dataset.careTalk, kid = btn.dataset.kid || "";
+    const body = h(`<div class="stack" style="gap:10px"><div class="small" style="line-height:1.8">按下送出後，社工會在系統裡看到，並在兩個上課日內跟你聯絡。</div>
+      <div class="field"><span>想聊的是（可以不選）</span><div class="row wrap" style="gap:8px">${["課堂", "某位孩子", "我自己的狀態"].map((t) => `<label class="chip outline" style="cursor:pointer"><input type="radio" name="care-topic" value="${t}" ${kid && t === "某位孩子" ? "checked" : ""}> ${t}</label>`).join("")}</div></div></div>`);
+    const go = await openModal({ title: "想跟社工聊聊", body, buttons: [{ text: "先不用", value: false }, { text: "送出", value: true, primary: true }] });
+    if (!go) return;
+    const topic = body.querySelector('[name="care-topic"]:checked')?.value || "";
+    const res = await mutate("/api/talk/save", { date: rs.date, classId: rs.cid, card: cardId, studentId: kid, topic, semesterId: S.semester }, "已經告訴社工了，我們會在兩個上課日內跟你聯絡");
+    if (res && CARE_NOW) {
+      for (const x of CARE_NOW.list) if (x.c.id === cardId) x.talked = true;
+      renderAll4();
+    }
+  }
+  var talkRows = () => (S.data.reflections || []).filter((r) => r.kind === "想聊聊");
+  function talkChip(s) {
+    if (!s || !careOn() || !isSocial2()) return "";
+    const t = talkRows().filter((r) => r.gathering === s.classId && r.month === s.date);
+    if (!t.length) return "";
+    return `<span class="chip warn" title="老師按了「想跟社工聊聊」">${icon("message", "sm")}想聊聊${t.every((r) => r.moment === "已聯絡") ? "（已聯絡）" : ""}</span>`;
+  }
+  function talkBoard() {
+    if (!careOn() || !isSocial2()) return "";
+    const today3 = todayISO(), byId = new Map(careCards().map((c) => [c.id, c]));
+    const rank = { "": 0, 聯絡中: 1, 已聯絡: 2 };
+    const rows = talkRows().filter((r) => r.moment !== "已聯絡" || String(r.updatedAt || r.month || "").slice(0, 10) >= addDays2(today3, -7))
+      .sort((a, b) => (rank[a.moment || ""] ?? 0) - (rank[b.moment || ""] ?? 0) || String(b.month).localeCompare(String(a.month)));
+    if (!rows.length) return "";
+    const open = rows.filter((r) => r.moment !== "已聯絡").length;
+    return `<div class="card mt16"><div class="card-head"><h3>${icon("message", "sm")} 老師想聊聊</h3><span class="sub">老師從小卡按了「想跟社工聊聊」・只有社工和督導看得到</span><span class="sp"></span>
+      <span class="chip ${open ? "warn" : "good"}">${open ? `還沒聯絡完 ${open} 位` : "都聯絡了"}</span></div>
+      <div class="card-body"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>日期</th><th>老師</th><th>從哪張卡</th><th>想聊什麼</th><th>狀態</th><th></th></tr></thead><tbody>
+      ${rows.map((r) => {
+      const c = byId.get(r.card), cls = get("classes", r.gathering), kid = r.family ? get("students", r.family)?.name : "";
+      const st = r.moment || "";
+      return `<tr><td class="nowrap">${esc(md2(r.month))}</td><td class="nowrap"><b>${esc(get("teachers", r.teacherId)?.name || "")}</b><div class="small muted">${esc(cls?.name || "")}</div></td>
+        <td>${esc(c?.title || r.card)}${kid ? `<div class="small muted">孩子：${esc(kid)}</div>` : ""}</td><td>${esc(r.needs || "（沒有選）")}</td>
+        <td class="nowrap">${st === "" ? '<span class="chip warn">待聯絡</span>' : st === "聯絡中" ? `<span class="chip accent">${esc(r.text || "")} 聯絡中</span>` : `<span class="chip good">已聯絡${r.text ? `（${esc(r.text)}）` : ""}</span>`}</td>
+        <td class="nowrap"><a class="btn sm ghost" href="#/journal?date=${esc(r.month)}&open=${esc(r.gathering)}">看日誌</a>
+          ${st === "" ? `<button class="btn sm primary" data-talk="${esc(r.id)}" data-st="聯絡中">我來聯絡</button>` : st === "聯絡中" ? `<button class="btn sm" data-talk="${esc(r.id)}" data-st="已聯絡">已聯絡</button>` : ""}</td></tr>`;
+    }).join("")}</tbody></table></div></div></div>`;
+  }
+  function bindTalk(ctx) {
+    ctx.el.querySelectorAll("[data-talk]").forEach((b) => b.onclick = async () => {
+      b.disabled = true;
+      await mutate("/api/talk/status", { id: b.dataset.talk, status: b.dataset.st }, b.dataset.st === "已聯絡" ? "已標記為已聯絡" : "已認領，記得在兩個上課日內聯絡老師");
+      ctx.go(location.hash || "#/dashboard");
+    });
+  }
+  function openCareEditor() {
+    const cats = [...new Set(CARE_DEFAULT.map((c) => c.cat))];
+    const body = h(`<div class="care-ed"><div class="stack" style="gap:8px">
+      <label class="field"><span>選一張卡</span><select class="select" data-k="id">${cats.map((ct) => `<optgroup label="${esc(ct)}">${CARE_DEFAULT.filter((c) => c.cat === ct).map((c) => `<option value="${esc(c.id)}">${esc(c.id)}｜${esc(c.title)}</option>`).join("")}</optgroup>`).join("")}</select></label>
+      <div data-k="form"></div>
+      <div class="row wrap" style="gap:8px"><label class="row" style="gap:6px"><input type="checkbox" data-k="off"> 暫停這張卡（老師不會看到）</label><span class="sp"></span>
+        <button class="btn sm ghost" data-k="reset">還原成預設文字</button><button class="btn sm primary" data-k="save">${icon("save", "sm")}儲存這張</button></div>
+      <div class="small muted">換行會變成新的段落。觸發條件依系統的勾選欄位，這裡不能改。</div></div>
+      <div><div class="small muted mb8">老師看到的樣子 <label class="row" style="display:inline-flex;gap:4px;margin-left:8px"><input type="checkbox" data-k="b"> 看 B</label></div><div data-k="pv"></div></div></div>`);
+    const $k = (k) => body.querySelector(`[data-k="${k}"]`);
+    const cur = () => careCards().find((c) => c.id === $k("id").value);
+    const def = () => CARE_DEFAULT.find((c) => c.id === $k("id").value);
+    const fill = () => {
+      const c = cur();
+      $k("form").innerHTML = CARE_FIELDS.filter(([f]) => f === "title" || f === "see" || f === "a" || f === "think" || def()[f] || c[f]).map(([f, l]) => `<label class="field"><span>${esc(f === "see" ? c.lead || "看見" : l)}</span>${f === "title" ? `<input class="input" data-f="${f}" value="${esc(c[f] || "")}">` : `<textarea class="input textarea" rows="${f === "see" ? 5 : 3}" data-f="${f}">${esc(c[f] || "")}</textarea>`}</label>`).join("");
+      $k("off").checked = !!c.off;
+      pv();
+    };
+    const draft = () => ({ ...cur(), ...Object.fromEntries([...body.querySelectorAll("[data-f]")].map((x) => [x.dataset.f, x.value.trim()])) });
+    const pv = () => { $k("pv").innerHTML = careCardHtml({ c: draft() }, { preview: true, useB: $k("b").checked && !!draft().b }); };
+    body.addEventListener("input", (e) => { if (e.target.dataset.f) pv(); });
+    $k("id").onchange = fill;
+    $k("b").onchange = pv;
+    $k("save").onclick = async () => {
+      const d = draft(), base = def(), diff = {};
+      for (const [f] of CARE_FIELDS) if ((d[f] || "") !== (base[f] || "")) diff[f] = d[f] || "";
+      if ($k("off").checked) diff.off = true;
+      const all = { ...S.settings?.careCards || {} };
+      if (Object.keys(diff).length) all[base.id] = diff; else delete all[base.id];
+      await mutate("/api/settings", { key: "careCards", value: all }, `已儲存「${base.title}」`);
+    };
+    $k("reset").onclick = async () => {
+      const all = { ...S.settings?.careCards || {} };
+      delete all[def().id];
+      await mutate("/api/settings", { key: "careCards", value: all }, "已還原成預設文字");
+      fill();
+    };
+    fill();
+    openModal({ title: "陪伴卡管理（課輔路上的小提醒）", body, buttons: [{ text: "關閉", value: null }] });
+    const md3 = body.closest(".modal");
+    if (md3) md3.style.width = "min(1000px, calc(100vw - 32px))";
+  }
   // src/js/pages/record.js
   var rs = null;
   var auto7 = null;
@@ -16316,7 +16548,7 @@ ${lines.join("\n")}`;
     const s = rs.session;
     const holiday = closedFor(rs.cid, rs.date);
     const mk = makeupOf(rs.cid, rs.date);
-    ctx.el.innerHTML = `${isSupervisor2() ? "" : visitReminder() + (featureOn("gathering") ? gatheringReminder() : "")}
+    ctx.el.innerHTML = `${careBarHtml()}${isSupervisor2() ? "" : visitReminder() + (featureOn("gathering") ? gatheringReminder() : "")}
     ${rs.restored ? `<div class="callout accent mb8">${icon("info", "sm")} 已還原 ${esc(rs.restored)} 未儲存的草稿。<button class="btn sm ghost" id="r-discard">捨棄草稿</button></div>` : ""}
     ${holiday ? `<div class="callout warn mb8">${icon("info", "sm")} 這天停課（${esc(holiday.name)}）${holiday.makeup ? `，${mdw(holiday.makeup)} 補課` : ""}。</div>` : ""}
     ${mk ? `<div class="callout accent mb8">${icon("info", "sm")} 這天是補課日（補 ${mdw(mk)} 的課）。</div>` : ""}
@@ -16542,6 +16774,8 @@ ${lines.join("\n")}`;
     if (t.closest("#r-tidyall")) return tidyAll();
     if (t.closest("#r-save")) return save2(false);
     if (t.closest("#r-submit")) return save2(true);
+    if (t.closest("#care-box > summary")) return careSeen();
+    if (t.closest("[data-care-talk]")) return careTalk(t.closest("[data-care-talk]"));
   }
   async function tidyOne(key, btn) {
     const text = key === "__session" ? rs.info.note : rs.recs[key].note;
@@ -16635,6 +16869,13 @@ ${lines.join("\n")}`;
       });
       if (noNote.length) setTimeout(() => toast(`已儲存。提醒：${noNote.map((k) => k.name).join("、")} 選了情緒，今日觀察還沒寫發生了什麼`), 1600);
       dropDraft("record", rs.cid, rs.date);
+      if (submit && careOn() && !isSupervisor2()) {
+        try {
+          CARE_NOW = { cid: rs.cid, date: rs.date, list: carePick(rs.cid, rs.date) };
+        } catch (e) {
+          CARE_NOW = null;
+        }
+      }
       rs = loadState4(rs.cid, rs.date);
       renderAll4();
     } catch {
@@ -19325,7 +19566,9 @@ ${parts[0][1]}` : parts.map(([d, t]) => `${d} ${t}`).join("\n");
         <button class="btn sm primary" id="feat-save">${icon("save", "sm")}儲存功能開關</button></div>
         <div class="card-body"><div class="grid g3" style="gap:10px 24px">${FEATURES.map(([id, name, note]) => `<label class="row" style="gap:8px;align-items:flex-start;cursor:pointer">
           <input type="checkbox" data-feat="${id}" ${featureOn(id) ? "checked" : ""} style="margin-top:4px"><span><b>${esc(name)}</b><br><span class="small muted">${esc(note)}</span></span></label>`).join("")}</div>
-          <div class="small muted mt12">教學流程、課後紀錄、點名與月出席、學習檔案、社工紀錄是核心功能，不能關閉。</div></div></div>` : ""}
+          <div class="small muted mt12">教學流程、課後紀錄、點名與月出席、學習檔案、社工紀錄是核心功能，不能關閉。</div></div></div>
+      <div class="card mt16"><div class="card-head"><h3>陪伴卡管理</h3><span class="sub">「課輔路上的小提醒」共 ${CARE_DEFAULT.length} 張卡：可以修改文字、暫停某張卡，並預覽老師看到的樣子${featureOn("care") ? "" : "・目前功能開關是關閉的，老師還看不到"}</span><span class="sp"></span>
+        <button class="btn sm" id="care-edit">${icon("edit", "sm")}編輯與預覽陪伴卡</button></div></div>` : ""}
 
       <div class="card mt16"><div class="card-head"><h3>資料夾與檔案</h3><span class="sub">每個人只寫自己的檔，系統把所有人的檔合併顯示；同一筆資料以最後修改的為準</span><span class="sp"></span>
         <button class="btn sm" id="c-reload">${icon("refresh", "sm")}重新讀取</button><button class="btn sm" id="c-folder">${cloud ? icon("lock", "sm") + "登出" : icon("folder", "sm") + "更換資料夾"}</button></div>
@@ -19393,13 +19636,16 @@ ${parts[0][1]}` : parts.map(([d, t]) => `${d} ${t}`).join("\n");
           toast(e.message, "err");
         }
       });
+      $("#care-edit")?.addEventListener("click", () => openCareEditor());
       $("#feat-save")?.addEventListener("click", async () => {
-        const off = [...ctx.el.querySelectorAll("[data-feat]")].filter((x) => !x.checked && x.dataset.feat !== "ai").map((x) => x.dataset.feat);
+        const off = [...ctx.el.querySelectorAll("[data-feat]")].filter((x) => !x.checked && x.dataset.feat !== "ai" && x.dataset.feat !== "care").map((x) => x.dataset.feat);
+        const care = !!ctx.el.querySelector('[data-feat="care"]')?.checked;
         const ai = !!ctx.el.querySelector('[data-feat="ai"]')?.checked;
         if (ai && S.settings.aiEnabled !== true && !await confirmBox("開啟 AI 潤稿後，老師按「AI 潤稿」時，紀錄內容會送到 Google Gemini。<br>請確認已完成 Gemini 付費設定，並已取得總會同意。", { okText: "確認開啟" })) return;
         try {
           await post("/api/settings", { key: "featuresOff", value: off });
           await post("/api/settings", { key: "aiEnabled", value: ai });
+          if (care !== (S.settings.careEnabled === true)) await post("/api/settings", { key: "careEnabled", value: care });
           await post("/api/settings", { key: "featuresSet", value: true });
           await sync();
           toast(off.length ? `已關閉 ${off.length} 項功能` : "全部功能都開啟");
