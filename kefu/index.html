@@ -21391,6 +21391,76 @@ ${parts[0][1]}` : parts.map(([d, t]) => `${d} ${t}`).join("\n");
     const md3 = body.closest(".modal");
     if (md3) md3.style.width = "min(920px, calc(100vw - 32px))";
   }
+  function teachHoursData(month) {
+    const [y, m] = month.split("-").map(Number);
+    const first = `${month}-01`, last = `${month}-${pad11(new Date(y, m, 0).getDate())}`, today3 = todayISO();
+    const rows = [], noTime = new Set();
+    for (const c of classes()) {
+      for (const d of expectedDates(c.id, first, last)) {
+        const s = sessionFor(c.id, d), sl = slotFor(c.id, d);
+        const a = s?.start || sl?.start || "", b = s?.end || sl?.end || "";
+        const hh = a && b ? Math.round(hoursOf2(a, b) * 100) / 100 : 0;
+        if (!hh) noTime.add(c.name + subjectOfClass(c));
+        const sb = subOf(c.id, d), own = c.teacherId || s?.teacherId || "";
+        rows.push({ d, c, a, b, hh, tid: sb ? sb.teacherId : own, sub: !!sb, orig: own, done: d <= today3, sent: s?.submit === "已送出", makeup: !!makeupOf(c.id, d) });
+      }
+    }
+    rows.sort((p, q) => p.d.localeCompare(q.d) || (p.a || "").localeCompare(q.a || "") || collator.compare(p.c.name, q.c.name));
+    const by = new Map();
+    const T = (tid) => { if (!by.has(tid)) by.set(tid, { tid, own: 0, subH: 0, n: 0, left: 0, unsent: 0, plan: 0 }); return by.get(tid); };
+    for (const r of rows) {
+      if (r.sub && r.orig) T(r.orig).left++;
+      const t = T(r.tid || "");
+      if (!r.done) { t.plan += r.hh; continue; }
+      t.n++;
+      if (r.sub) t.subH += r.hh; else t.own += r.hh;
+      if (!r.sent) t.unsent++;
+    }
+    const sum = [...by.values()].sort((p, q) => collator.compare(tname(p.tid) || "~", tname(q.tid) || "~"));
+    return { month, first, last, rows, sum, noTime: [...noTime] };
+  }
+  function checkTeachHours(month) {
+    const D = teachHoursData(month), out = [];
+    const unsent = D.rows.filter((r) => r.done && !r.sent);
+    if (unsent.length) out.push(warn(`有 ${unsent.length} 堂已經上過的課還沒送出日誌（${unsent.slice(0, 4).map((r) => `${r.c.name}${subjectOfClass(r.c)} ${md2(r.d)}`).join("、")}${unsent.length > 4 ? "…" : ""}），時數照排課計算，請確認當天有上課`));
+    if (D.noTime.length) out.push(warn(`${D.noTime.length} 個班沒有上課時間，時數會是 0：${D.noTime.slice(0, 4).join("、")}`));
+    const future = D.rows.filter((r) => !r.done).length;
+    if (future) out.push(info2(`這個月還有 ${future} 堂課沒上，另外列在「尚未上（預計）」，不算進合計`));
+    out.push(info2("依排課時間計算；停課日不算，補課日算；有代課的那堂算給代課老師"));
+    if (out.every((x) => x.level !== "warn")) out.unshift(ok(`${Number(month.slice(5))} 月已上的課都有送出日誌`));
+    return out;
+  }
+  function downloadTeachHours(month) {
+    const X = XL2();
+    if (!X) { toast("Excel 元件沒有載入", "err"); return; }
+    const D = teachHoursData(month);
+    if (!D.rows.length) { toast("這個月沒有排課", "err"); return; }
+    const r2 = (n) => Math.round(n * 100) / 100;
+    const s1 = [[`${S.semester} 老師上課時數・${Number(month.slice(5))} 月（${D.first}～${D.last}）`], [],
+      ["老師", "本班時數", "代課時數", "合計時數", "已上堂數", "請假由他人代課（堂）", "日誌未送出（堂）", "尚未上（預計時數）"]];
+    let tot = [0, 0, 0, 0, 0, 0, 0];
+    for (const t of D.sum) {
+      const v = [r2(t.own), r2(t.subH), r2(t.own + t.subH), t.n, t.left, t.unsent, r2(t.plan)];
+      tot = tot.map((x, i) => x + v[i]);
+      s1.push([tname(t.tid) || "（班級沒有指定老師）", ...v]);
+    }
+    s1.push(["合計", ...tot.map(r2)]);
+    s1.push([], ["說明：依排課時間計算；停課日不算，補課日算；有代課的那堂算給代課老師。日誌未送出的課仍照排課計算，請確認當天有上課。"]);
+    const ws1 = X.utils.aoa_to_sheet(s1);
+    ws1["!cols"] = [{ wch: 16 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 18 }, { wch: 16 }, { wch: 18 }];
+    ws1["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 7 } }];
+    const s2 = [["日期", "星期", "班級", "科目", "上課老師", "時間", "時數", "備註"]];
+    for (const r of D.rows) {
+      const note = [r.sub ? `代課（原老師 ${tname(r.orig) || "—"}）` : "", r.makeup ? "補課" : "", !r.done ? "尚未上" : !r.sent ? "日誌未送出" : ""].filter(Boolean).join("、");
+      s2.push([r.d, WDC2[weekdayIdx(r.d)], r.c.name, subjectOfClass(r.c) || "", tname(r.tid), r.a && r.b ? `${r.a}–${r.b}` : "", r.hh, note]);
+    }
+    const ws2 = X.utils.aoa_to_sheet(s2);
+    ws2["!cols"] = [{ wch: 11 }, { wch: 5 }, { wch: 12 }, { wch: 6 }, { wch: 10 }, { wch: 12 }, { wch: 6 }, { wch: 24 }];
+    const wb = X.utils.book_new();
+    X.utils.book_append_sheet(wb, ws1, "老師彙整");
+    X.utils.book_append_sheet(wb, ws2, "每堂明細");
+    save3(wb, `老師上課時數_${month}.xlsx`);
+  }
   function cards() {
     const f = featureOn;
     return [
@@ -21403,6 +21473,7 @@ ${parts[0][1]}` : parts.map(([d, t]) => `${d} ${t}`).join("\n");
       ] },
       { cat: "出席與時數", items: [
         { id: "att", title: "出席彙整", freq: "每月", desc: "每個班、每位孩子這個月的出席、遲到、早退、請假、缺席次數。", params: ["month"], check: (p) => unmarked(p.month), run: (p) => downloadUrl(`/api/attendance/month/export?month=${p.month}`) },
+        { id: "thours", title: "老師上課時數", freq: "每月", desc: "每位老師這個月的上課時數：本班、代課、合計與堂數，另附每堂明細。依排課時間計算，停課不算、補課算、代課算給代課老師。", params: ["month"], check: (p) => checkTeachHours(p.month), run: (p) => downloadTeachHours(p.month) },
         { id: "subs", title: "代課統計", freq: "每月／學期", desc: "代課日期、班級、原本老師與代課老師；月份空白＝整學期。", params: ["monthOpt"], run: (p) => reportSubs(p.monthOpt) },
         ...f("summer") && isSummer() ? [
           { id: "hours", title: "暑期上課時數表", freq: "暑期", desc: "每位老師每天的上課與午餐導師時數、月小計與合計。", run: () => downloadHours() },
