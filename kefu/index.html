@@ -6933,6 +6933,7 @@ var XLSX={};function make_xlsx_lib(a){a.version="0.18.5",a.style_version="1.2.0"
   }
   async function deleteSession(sessionId) {
     if (!isSupervisor()) throw new DbError("只有社工／督導可以刪除課堂");
+    if (DB.backend?.kind === "cloud" && !S.delOk) throw new DbError("刪除課堂只開放給指定的督導帳號");
     const s = getRow("sessions", sessionId);
     if (!s) throw new DbError("課堂不存在");
     const ops = [], seen = /* @__PURE__ */ new Set();
@@ -9195,6 +9196,18 @@ var XLSX={};function make_xlsx_lib(a){a.version="0.18.5",a.style_version="1.2.0"
     LS.del(oldDraft(kind, cid, date));
   }
   var featureOn = (id) => id === "ai" ? S.settings?.aiEnabled === true : id === "care" ? S.settings?.careEnabled === true : !(S.settings?.featuresOff || []).includes(id);
+  var DEL_HASHES = ["dc371c15d61c77e2234b17ff86d52f104b02da56817d46976f5b2d8a35172226"];
+  async function checkDeleter(email) {
+    try {
+      const e = String(email || "").trim().toLowerCase();
+      if (!e || !crypto?.subtle) return false;
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(e));
+      return DEL_HASHES.includes([...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join(""));
+    } catch {
+      return false;
+    }
+  }
+  var canDeleteSession = () => isSupervisor2() && (DB.backend?.kind !== "cloud" || S.delOk === true);
   function isSupervisor2() {
     return !S.who || S.who.role !== "teacher";
   }
@@ -14950,11 +14963,11 @@ ${lines.join("\n")}`;
     if (st9.key === "unsent" || st9.key === "draft") {
       meta = `<div class="jcard-meta">有排課（${kids ? `${kids} 位孩子` : "尚未建立孩子名單"}），還沒送出課後紀錄。
       ${st9.key === "draft" ? `<span class="chip warn">草稿 ${esc((x.session.updatedAt || "").slice(11, 16))}</span>` : ""}${lateUnsent(x.cls.id, x.date, x.session, x.slot) ? `<span class="chip critical">下課超過 ${LATE_HOURS} 小時還沒送出</span>` : ""}
-      <a href="#/record?class=${x.cls.id}&date=${x.date}" onclick="event.stopPropagation()">${isSupervisor2() ? "查看" : "前往填寫"} ›</a>${isSupervisor2() && x.session ? `<button class="btn sm ghost jdel" data-delsess="${x.session.id}" title="刪除這堂課的教學流程與課後紀錄（測試或建錯時使用）">${icon("trash", "sm")}刪除</button>` : ""}</div>`;
+      <a href="#/record?class=${x.cls.id}&date=${x.date}" onclick="event.stopPropagation()">${isSupervisor2() ? "查看" : "前往填寫"} ›</a>${canDeleteSession() && x.session ? `<button class="btn sm ghost jdel" data-delsess="${x.session.id}" title="刪除這堂課的教學流程與課後紀錄（測試或建錯時使用）">${icon("trash", "sm")}刪除</button>` : ""}</div>`;
     } else {
       const early = isSupervisor2() && !classEnded(x.cls.id, x.date, x.session);
       meta = `<div class="jcard-meta">${talkChip(x.session)}${early ? `<span class="chip critical">還沒下課就已${autoSeen(x.session) ? "匯入成「已送出・已看過」" : "送出"}</span><button class="btn sm" data-unsub="${x.session.id}">${icon("refresh", "sm")}改回未送出</button>` : ""}${x.session.pendingEdit === "是" ? '<span class="chip warn">送出後有修改</span>' : ""}${selAsk(x.session) ? '<span class="chip warn">SEL 提問待回覆</span>' : x.session.selActivity ? '<span class="chip outline">SEL</span>' : ""}<span>出席 ${att.attended}/${att.total || att.marked}</span><span>・事件 ${incs}</span>
-      <span>・老師：${moodText(x.session.mood)}</span><span class="muted">${open.has(x.cls.id) ? "▾ 收合" : "▸ 展開"}</span>${isSupervisor2() && x.session ? `<button class="btn sm ghost jdel" data-delsess="${x.session.id}" title="刪除這堂課的教學流程與課後紀錄（測試或建錯時使用）">${icon("trash", "sm")}刪除</button>` : ""}</div>`;
+      <span>・老師：${moodText(x.session.mood)}</span><span class="muted">${open.has(x.cls.id) ? "▾ 收合" : "▸ 展開"}</span>${canDeleteSession() && x.session ? `<button class="btn sm ghost jdel" data-delsess="${x.session.id}" title="刪除這堂課的教學流程與課後紀錄（測試或建錯時使用）">${icon("trash", "sm")}刪除</button>` : ""}</div>`;
     }
     const cls = { pending: "pending", done: "done", unsent: st9.key === "draft" ? "unsent draft" : "unsent" }[b] + (b === "unsent" && lateUnsent(x.cls.id, x.date, x.session, x.slot) ? " late" : "");
     return `<div class="jcard ${cls}" data-cid="${x.cls.id}"><div class="jcard-head" data-toggle="${x.session && x.session.submit === "已送出" ? 1 : ""}">
@@ -22496,6 +22509,7 @@ ${parts[0][1]}` : parts.map(([d, t]) => `${d} ${t}`).join("\n");
     if (backend.kind === "cloud") {
       const me2 = backend.me;
       S.who = me2.role === "teacher" ? { role: "teacher", teacherId: me2.teacherId, name: me2.name } : { role: "supervisor", name: me2.name, title: me2.title || "", social: me2.social !== false };
+      S.delOk = me2.role !== "teacher" && await checkDeleter(me2.email || backend.user || "");
       $("#who").title = "我的帳號";
       addEventListener("yl-auth", (e) => {
         toast((e.detail || "登入已失效") + "，請重新登入", "err");
