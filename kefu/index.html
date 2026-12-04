@@ -16200,7 +16200,8 @@ ${lines.join("\n")}`;
     }
     for (const c of cards) if (c.trig?.good) push(good, c, c.trig.good.reduce((a, x) => a + (cnt.good.get(x) || 0), 0));
     const P = prob.sort((a, b) => b.n - a.n).filter(ok), G = good.sort((a, b) => b.n - a.n).filter(ok);
-    return (P[0] ? [P[0]] : G[0] ? [G[0]] : []).slice(0, 1);
+    if (P[0] && G[0] && P[0].n < 990) return [LS.get(careKey("kind"), "") === "p" ? G[0] : P[0]];
+    return P[0] ? [P[0]] : G[0] ? [G[0]] : [];
   }
   function careSeen() {
     if (!CARE_NOW || CARE_NOW.marked) return;
@@ -16210,6 +16211,7 @@ ${lines.join("\n")}`;
       seen[x.key || x.c.id] = today3;
       ab[x.c.id] = (ab[x.c.id] || 0) + 1;
       if (x.week) LS.set(careKey(`week:${S.semester}`), today3);
+      LS.set(careKey("kind"), x.c.trig?.good ? "g" : "p");
     }
     LS.set(careKey("seen"), seen);
     LS.set(careKey("ab"), ab);
