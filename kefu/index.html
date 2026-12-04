@@ -380,6 +380,7 @@ tr.kid-closed .meter i { filter: grayscale(1); opacity: .5; }
 .jcard-head { display: flex; align-items: flex-start; gap: 12px; padding: 13px 16px; cursor: pointer; }
 .jcard-head h4 { font-size: 16px; font-weight: 700; }
 .jcard-head h4 small { font-size: 12.5px; font-weight: 500; color: var(--ink-2); margin-left: 6px; }
+.jcard-meta .jdel { color: var(--critical); margin-left: auto; }
 .jcard-meta { font-size: 13px; color: var(--ink-2); margin-top: 3px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
 .jcard-body { border-top: 1px solid var(--line-2); padding: 14px 16px; }
 .mood { display: inline-flex; align-items: center; gap: 4px; }
@@ -6930,6 +6931,27 @@ var XLSX={};function make_xlsx_lib(a){a.version="0.18.5",a.style_version="1.2.0"
     await commit(ops);
     return { session: getRow("sessions", sessionId), version: DB.version };
   }
+  async function deleteSession(sessionId) {
+    if (!isSupervisor()) throw new DbError("只有社工／督導可以刪除課堂");
+    const s = getRow("sessions", sessionId);
+    if (!s) throw new DbError("課堂不存在");
+    const ops = [], seen = /* @__PURE__ */ new Set();
+    const del = (table, id) => {
+      const k = `${table}|${id}`;
+      if (seen.has(k) || !getRow(table, id)) return;
+      seen.add(k);
+      ops.push({ table, id: String(id), delete: true });
+    };
+    const bids = new Set(rows("blocks").filter((b) => b.sessionId === sessionId).map((b) => b.id));
+    for (const t of rows("tasks")) if (t.sessionId === sessionId || bids.has(t.blockId)) del("tasks", t.id);
+    for (const id of bids) del("blocks", id);
+    for (const t of ["records", "incidents", "feedback", "submissions"]) for (const r of rows(t)) if (r.sessionId === sessionId) del(t, r.id);
+    del("feedback", `F-${sessionId}`);
+    for (const r of rows("reflections")) if (r.kind === "想聊聊" && r.gathering === s.classId && r.month === s.date) del("reflections", r.id);
+    del("sessions", sessionId);
+    await commit(ops);
+    return { ok: true, removed: ops.length, version: DB.version };
+  }
   async function feedback(sessionId, text, status2, user) {
     const s = getRow("sessions", sessionId);
     if (!s) throw new DbError("課堂不存在");
@@ -8117,6 +8139,8 @@ var XLSX={};function make_xlsx_lib(a){a.version="0.18.5",a.style_version="1.2.0"
           return mergeStudents(String(b.keep || ""), String(b.drop || ""));
         case "/api/session/unsubmit":
           return unsubmitSession(String(b.sessionId || ""));
+        case "/api/session/delete":
+          return deleteSession(String(b.sessionId || ""));
         case "/api/session/feedback": {
           const st9 = b.status || "已看過";
           if (!["已看過", "已回饋"].includes(st9)) throw new DbError("回饋狀態不正確");
@@ -14926,11 +14950,11 @@ ${lines.join("\n")}`;
     if (st9.key === "unsent" || st9.key === "draft") {
       meta = `<div class="jcard-meta">有排課（${kids ? `${kids} 位孩子` : "尚未建立孩子名單"}），還沒送出課後紀錄。
       ${st9.key === "draft" ? `<span class="chip warn">草稿 ${esc((x.session.updatedAt || "").slice(11, 16))}</span>` : ""}${lateUnsent(x.cls.id, x.date, x.session, x.slot) ? `<span class="chip critical">下課超過 ${LATE_HOURS} 小時還沒送出</span>` : ""}
-      <a href="#/record?class=${x.cls.id}&date=${x.date}" onclick="event.stopPropagation()">${isSupervisor2() ? "查看" : "前往填寫"} ›</a></div>`;
+      <a href="#/record?class=${x.cls.id}&date=${x.date}" onclick="event.stopPropagation()">${isSupervisor2() ? "查看" : "前往填寫"} ›</a>${isSupervisor2() && x.session ? `<button class="btn sm ghost jdel" data-delsess="${x.session.id}" title="刪除這堂課的教學流程與課後紀錄（測試或建錯時使用）">${icon("trash", "sm")}刪除</button>` : ""}</div>`;
     } else {
       const early = isSupervisor2() && !classEnded(x.cls.id, x.date, x.session);
       meta = `<div class="jcard-meta">${talkChip(x.session)}${early ? `<span class="chip critical">還沒下課就已${autoSeen(x.session) ? "匯入成「已送出・已看過」" : "送出"}</span><button class="btn sm" data-unsub="${x.session.id}">${icon("refresh", "sm")}改回未送出</button>` : ""}${x.session.pendingEdit === "是" ? '<span class="chip warn">送出後有修改</span>' : ""}${selAsk(x.session) ? '<span class="chip warn">SEL 提問待回覆</span>' : x.session.selActivity ? '<span class="chip outline">SEL</span>' : ""}<span>出席 ${att.attended}/${att.total || att.marked}</span><span>・事件 ${incs}</span>
-      <span>・老師：${moodText(x.session.mood)}</span><span class="muted">${open.has(x.cls.id) ? "▾ 收合" : "▸ 展開"}</span></div>`;
+      <span>・老師：${moodText(x.session.mood)}</span><span class="muted">${open.has(x.cls.id) ? "▾ 收合" : "▸ 展開"}</span>${isSupervisor2() && x.session ? `<button class="btn sm ghost jdel" data-delsess="${x.session.id}" title="刪除這堂課的教學流程與課後紀錄（測試或建錯時使用）">${icon("trash", "sm")}刪除</button>` : ""}</div>`;
     }
     const cls = { pending: "pending", done: "done", unsent: st9.key === "draft" ? "unsent draft" : "unsent" }[b] + (b === "unsent" && lateUnsent(x.cls.id, x.date, x.session, x.slot) ? " late" : "");
     return `<div class="jcard ${cls}" data-cid="${x.cls.id}"><div class="jcard-head" data-toggle="${x.session && x.session.submit === "已送出" ? 1 : ""}">
@@ -14982,6 +15006,29 @@ ${lines.join("\n")}`;
         if (open.has(cid)) open.delete(cid);
         else open.add(cid);
         this.render(ctx);
+      });
+      ctx.el.querySelectorAll("[data-delsess]").forEach((b) => b.onclick = async (e) => {
+        e.stopPropagation();
+        const sid9 = b.dataset.delsess, s9 = get("sessions", sid9), c9 = s9 && get("classes", s9.classId);
+        if (!s9) return;
+        const nb = S.data.blocks.filter((x) => x.sessionId === sid9).length;
+        const nr = S.data.records.filter((x) => x.sessionId === sid9).length;
+        const ni = S.data.incidents.filter((x) => x.sessionId === sid9).length;
+        const nf = get("feedback", `F-${sid9}`)?.text ? "有" : "沒有";
+        const body = h(`<div class="stack" style="gap:10px;line-height:1.8">
+          <div><b>${esc(c9?.name || "")}</b>・${esc(subjectOfClass(c9 || {}))}・${esc(mdw(s9.date))}・${esc(get("teachers", s9.teacherId)?.name || teacherOfClass(c9 || {}))}</div>
+          <div>會一起刪除：教學流程 ${nb} 個區塊（含任務）、課後紀錄 ${nr} 位孩子、事件 ${ni} 筆、社工回饋（${nf}）。</div>
+          <div class="callout" style="background:var(--critical-soft);border-color:transparent">刪除後無法復原，請只在測試帳號或建錯課堂時使用。</div>
+          <label class="row" style="gap:8px"><input type="checkbox" data-ok> 我確定這是測試或建錯的資料</label></div>`);
+        const go = await openModal({ title: "刪除這堂課", body, buttons: [{ text: "取消", value: false }, { text: "刪除", danger: true, value: (m) => !!m.querySelector("[data-ok]")?.checked || (toast("請先勾選確認", "err"), false) }] });
+        if (!go) return;
+        b.disabled = true;
+        try {
+          await mutate("/api/session/delete", { sessionId: sid9 }, "已刪除這堂課的教學流程與課後紀錄");
+          this.render(ctx);
+        } catch {
+          b.disabled = false;
+        }
       });
       ctx.el.querySelectorAll("[data-unsub]").forEach((b) => b.onclick = async (e) => {
         e.stopPropagation();
