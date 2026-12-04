@@ -23,6 +23,7 @@
   --accent-ink: #ffffff;
   --accent-soft: #e8f0fc;
   --accent-line: #b9cff2;
+  --care-bg: #fbf6ec; --care-line: #eadfc8; --care-ink: #8a5a1f;
   --side: #17212c;
   --side-2: #1f2b38;
   --side-ink: #e8edf3;
@@ -46,7 +47,7 @@
     color-scheme: dark;
     --page: #0f1215; --surface: #181c21; --surface-2: #1d2228; --surface-3: #232930;
     --ink: #eef1f4; --ink-2: #c0c7cf; --muted: #8b939c; --line: #2c333b; --line-2: #262c33;
-    --accent: #5b93ea; --accent-ink: #0d1116; --accent-soft: #1b2a41; --accent-line: #2e4a73;
+    --accent: #5b93ea; --accent-ink: #0d1116; --accent-soft: #1b2a41; --accent-line: #2e4a73; --care-bg: #2a2519; --care-line: #4a3f2a; --care-ink: #e0c48f;
     --side: #0b1016; --side-2: #141b23;
     --good: #4cc44c; --good-soft: #15301a; --warn: #f2bf4f; --warn-soft: #33290f;
     --serious: #f0956b; --serious-soft: #3a2218; --critical: #f07676; --critical-soft: #3c1a1c; --neutral-soft: #2a2f35;
@@ -59,7 +60,7 @@
   color-scheme: dark;
   --page: #0f1215; --surface: #181c21; --surface-2: #1d2228; --surface-3: #232930;
   --ink: #eef1f4; --ink-2: #c0c7cf; --muted: #8b939c; --line: #2c333b; --line-2: #262c33;
-  --accent: #5b93ea; --accent-ink: #0d1116; --accent-soft: #1b2a41; --accent-line: #2e4a73;
+  --accent: #5b93ea; --accent-ink: #0d1116; --accent-soft: #1b2a41; --accent-line: #2e4a73; --care-bg: #2a2519; --care-line: #4a3f2a; --care-ink: #e0c48f;
   --side: #0b1016; --side-2: #141b23;
   --good: #4cc44c; --good-soft: #15301a; --warn: #f2bf4f; --warn-soft: #33290f;
   --serious: #f0956b; --serious-soft: #3a2218; --critical: #f07676; --critical-soft: #3c1a1c; --neutral-soft: #2a2f35;
@@ -335,15 +336,16 @@ table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size
 .care-box > summary::-webkit-details-marker { display: none; }
 .care-list { display: grid; gap: 12px; padding: 0 14px 4px; }
 .care-foot { padding: 6px 14px 12px; }
-.care-card { background: var(--surface); border: 1px solid var(--line-2); border-left: 3px solid var(--accent); border-radius: 8px; padding: 14px 16px; line-height: 1.8; font-size: 14px; }
+.care-card { background: var(--care-bg); border: 1px solid var(--care-line); border-radius: 10px; padding: 16px 18px; line-height: 1.85; font-size: 14.5px; }
+.care-mini { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border-radius: 10px; background: var(--care-bg); border: 1px solid var(--care-line); font-size: 14px; }
 .care-cat { font-size: 12px; color: var(--muted); }
 .care-card h4 { margin: 2px 0 8px; font-size: 16px; }
 .care-kid { font-size: 13px; font-weight: 400; color: var(--ink-2); margin-left: 8px; }
 .care-sec { margin-top: 6px; }
-.care-sec > b, .care-note > b { display: block; font-size: 13px; color: var(--accent); }
+.care-sec > b, .care-note > b { display: block; font-size: 13px; color: var(--care-ink); }
 .care-sec p, .care-note p { margin: 2px 0; }
 .care-sec ul { margin: 4px 0 0; padding-left: 20px; }
-.care-note { margin: 10px 0 8px; padding: 8px 12px; border-radius: 6px; background: var(--warn-soft); font-size: 13px; }
+.care-note { margin: 10px 0 8px; padding: 8px 12px; border-radius: 6px; background: var(--surface); border-left: 3px solid var(--warn); font-size: 13px; }
 .care-note > b { color: var(--ink); }
 .care-ed { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
 @media (max-width: 760px) { .care-ed { grid-template-columns: 1fr; } }
@@ -16198,16 +16200,7 @@ ${lines.join("\n")}`;
     }
     for (const c of cards) if (c.trig?.good) push(good, c, c.trig.good.reduce((a, x) => a + (cnt.good.get(x) || 0), 0));
     const P = prob.sort((a, b) => b.n - a.n).filter(ok), G = good.sort((a, b) => b.n - a.n).filter(ok);
-    const out = P.slice(0, 1);
-    const words = (c) => [...Object.values(c.trig || {}).flat(2)].map(String);
-    if (G[0]) out.push(G[0]);
-    else {
-      const used = out[0]?.combo ? words(out[0].c) : [];
-      const nx = P.slice(1).find((x) => !words(x.c).some((w) => used.includes(w)));
-      if (nx) out.push(nx);
-    }
-    if (!out.length && G[0]) out.push(G[0]);
-    return out.slice(0, 2);
+    return (P[0] ? [P[0]] : G[0] ? [G[0]] : []).slice(0, 1);
   }
   function careSeen() {
     if (!CARE_NOW || CARE_NOW.marked) return;
@@ -16231,17 +16224,24 @@ ${lines.join("\n")}`;
       <div class="care-sec"><b>可以試試看</b>${careParas(useB ? c.b : c.a)}${!useB && c.aList?.length ? `<ul>${c.aList.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}</div>
       ${c.think ? `<div class="care-sec"><b>想一想</b>${careParas(c.think)}</div>` : ""}
       ${c.note ? `<div class="care-note"><b>給老師的小提醒</b>${careParas(c.note)}</div>` : ""}
-      ${c.btn ? opts.preview ? `<span class="btn sm">${icon("message", "sm")}${esc(c.btn)}</span>` : x.talked ? `<span class="chip good">${icon("check", "sm")}已經告訴社工了</span>` : `<button class="btn sm" data-care-talk="${esc(c.id)}" data-kid="${esc(x.kid || "")}">${icon("message", "sm")}${esc(c.btn)}</button>` : ""}</div>`;
+      ${c.btn && !opts.noBtn ? opts.preview ? `<span class="btn sm">${icon("message", "sm")}${esc(c.btn)}</span>` : x.talked ? `<span class="chip good">${icon("check", "sm")}已經告訴社工了</span>` : `<button class="btn sm" data-care-talk="${esc(c.id)}" data-kid="${esc(x.kid || "")}">${icon("message", "sm")}${esc(c.btn)}</button>` : ""}</div>`;
   }
   function careBarHtml() {
     if (!careOn() || isSupervisor2() || !CARE_NOW || CARE_NOW.cid !== rs.cid || CARE_NOW.date !== rs.date || !CARE_NOW.list.length) return "";
-    const n = CARE_NOW.list.length;
-    return `<details class="care-box mb8" id="care-box" ${CARE_NOW.marked ? "open" : ""}><summary>${icon("heart", "sm")} 有 ${n === 1 ? "一" : "兩"}張小卡給你<span class="small muted">　課輔路上的小提醒・想看再點開</span></summary>
-      <div class="care-list">${CARE_NOW.list.map((x) => careCardHtml(x)).join("")}</div>
-      <div class="small muted care-foot">雲科大分校社工團隊寫給大家的小提醒；系統不會記錄你看了哪張卡，也不影響任何評估。</div></details>`;
+    const x = CARE_NOW.list[0];
+    return `<div class="care-mini mb8">${icon("heart", "sm")}<span>今天的小卡：<b>${esc(x.c.title)}</b></span>${x.talked ? `<span class="chip good">${icon("check", "sm")}已經告訴社工了</span>` : ""}<span class="sp"></span><button class="btn sm ghost" data-care-open>再看一次</button></div>`;
   }
-  async function careTalk(btn) {
-    const cardId = btn.dataset.careTalk, kid = btn.dataset.kid || "";
+  async function carePop() {
+    if (!CARE_NOW?.list.length) return;
+    const x = CARE_NOW.list[0];
+    const body = h(`<div>${careCardHtml(x, { noBtn: true })}<div class="small muted mt8">雲科大分校社工團隊寫給大家的小提醒；系統不會記錄你看了哪張卡，也不影響任何評估。</div></div>`);
+    careSeen();
+    const btns = [{ text: "收到了", value: true, primary: true }];
+    if (x.c.btn && !x.talked) btns.unshift({ text: x.c.btn, value: "talk" });
+    const v = await openModal({ title: "課輔路上的小提醒", body, buttons: btns });
+    if (v === "talk") await careTalk(x.c.id, x.kid || "");
+  }
+  async function careTalk(cardId, kid = "") {
     const body = h(`<div class="stack" style="gap:10px"><div class="small" style="line-height:1.8">按下送出後，社工會在系統裡看到，並在兩個上課日內跟你聯絡。</div>
       <div class="field"><span>想聊的是（可以不選）</span><div class="row wrap" style="gap:8px">${["課堂", "某位孩子", "我自己的狀態"].map((t) => `<label class="chip outline" style="cursor:pointer"><input type="radio" name="care-topic" value="${t}" ${kid && t === "某位孩子" ? "checked" : ""}> ${t}</label>`).join("")}</div></div></div>`);
     const go = await openModal({ title: "想跟社工聊聊", body, buttons: [{ text: "先不用", value: false }, { text: "送出", value: true, primary: true }] });
@@ -16834,8 +16834,7 @@ ${lines.join("\n")}`;
     if (t.closest("#r-tidyall")) return tidyAll();
     if (t.closest("#r-save")) return save2(false);
     if (t.closest("#r-submit")) return save2(true);
-    if (t.closest("#care-box > summary")) return careSeen();
-    if (t.closest("[data-care-talk]")) return careTalk(t.closest("[data-care-talk]"));
+    if (t.closest("[data-care-open]")) return carePop();
   }
   async function tidyOne(key, btn) {
     const text = key === "__session" ? rs.info.note : rs.recs[key].note;
@@ -16938,6 +16937,7 @@ ${lines.join("\n")}`;
       }
       rs = loadState4(rs.cid, rs.date);
       renderAll4();
+      if (submit && CARE_NOW?.list.length) setTimeout(() => carePop(), 350);
     } catch {
     } finally {
       btns.forEach((b) => {
