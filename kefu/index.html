@@ -265,6 +265,8 @@ table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size
 .tbl td { padding: 9px 10px; border-bottom: 1px solid var(--line-2); vertical-align: middle; }
 .tbl tr:last-child td { border-bottom: 0; }
 .tbl tr.click { cursor: pointer; }
+.card.stat.click { cursor: pointer; }
+.card.stat.click:hover { border-color: var(--accent-line); }
 .tbl tr.click:hover td { background: var(--surface-2); }
 .tbl td.num, .tbl th.num { text-align: right; }
 .tbl td.c, .tbl th.c { text-align: center; }
@@ -13240,7 +13242,7 @@ ${lines.join("\n")}`;
     ${later.length ? `<details class="todo-later" ${now.length ? "" : "open"}><summary class="small muted">之後要做（${later.length}）</summary>${later.map(row).join("")}</details>` : ""}</div></div>`;
   }
   function teacherTodoTable(today3 = todayISO()) {
-    const tids = [...new Set(classes().map((c) => c.teacherId).filter(Boolean)), ...new Set((S.data.substitutes || []).map((s) => s.teacherId))];
+    const tids = [...new Set(classes().filter(siteVisible).map((c) => c.teacherId).filter(Boolean)), ...new Set((S.data.substitutes || []).filter((s) => siteVisible(get("classes", s.classId))).map((s) => s.teacherId))];
     const rows2 = [...new Set(tids)].map((tid) => ({ tid, name: get("teachers", tid)?.name || tid, items: formTodos(tid, today3) })).filter((r) => r.items.some((x) => x.level !== "later")).sort((a, b) => b.items.filter((x) => x.level === "over").length - a.items.filter((x) => x.level === "over").length || a.name.localeCompare(b.name, "zh-Hant"));
     const cell2 = (r, k) => {
       const xs = r.items.filter((x) => x.kind === k && x.level !== "later");
@@ -13440,6 +13442,36 @@ ${lines.join("\n")}`;
     <td>${x.session?.mood ? moodText(x.session.mood) : '<span class="muted">—</span>'}</td>
     <td><span class="chip ${st9.chip}">${st9.label}</span>${lateUnsent(x.cls.id, today3, x.session, x.slot) ? ' <span class="chip critical">逾時未送出</span>' : ""}</td></tr>`;
   }
+  function openFbList(mine) {
+    const sem2 = semester();
+    const list4 = S.data.sessions.filter((s) => mine.has(s.classId) && s.submit === "已送出" && (!sem2.start || s.date >= sem2.start)).sort((a, b) => b.date.localeCompare(a.date) || collator.compare(get("classes", a.classId)?.name || "", get("classes", b.classId)?.name || ""));
+    const grp = { pending: list4.filter((s) => sessionState(s).key === "pending"), seen: list4.filter((s) => sessionState(s).key === "seen"), replied: list4.filter((s) => sessionState(s).key === "replied") };
+    const TABS = [["pending", "社工還沒看"], ["seen", "已看過"], ["replied", "已回饋"]];
+    let tab = grp.pending.length ? "pending" : "replied";
+    const body = h(`<div><div class="pills mb8">${TABS.map(([k, l]) => `<button class="pill" data-tab="${k}">${l} <b>${grp[k].length}</b></button>`).join("")}</div><div data-k="list"></div>
+      <div class="small muted mt8">只列出這學期已送出的課後紀錄。社工回饋的內容，點「看紀錄」就能看到。</div></div>`);
+    const draw = () => {
+      body.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+      const xs = grp[tab];
+      body.querySelector('[data-k="list"]').innerHTML = xs.length ? `<div class="tbl-wrap" style="max-height:60vh;overflow:auto"><table class="tbl"><thead><tr><th>日期</th><th>班級</th><th>送出時間</th><th>${tab === "pending" ? "已經等了" : "社工"}</th><th></th></tr></thead><tbody>${xs.map((s) => {
+        const c = get("classes", s.classId), fb = get("feedback", `F-${s.id}`);
+        const waited = Math.max(0, Math.round((Date.parse(todayISO()) - Date.parse(s.date)) / 864e5));
+        return `<tr><td class="nowrap">${esc(mdw(s.date))}</td><td class="nowrap">${esc(c?.name || "")}<span class="small muted">・${esc(subjectOfClass(c || {}))}</span></td>
+          <td class="small nowrap">${esc(String(s.submittedAt || "").slice(5, 16).replace("T", " "))}</td>
+          <td class="small">${tab === "pending" ? `${waited ? `${waited} 天` : "今天"}` : `${esc(fb?.by || s.feedbackBy || "")}${s.feedback ? `<div class="muted" style="max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(s.feedback)}</div>` : ""}`}</td>
+          <td><a class="btn sm ghost" href="#/record?class=${esc(s.classId)}&date=${esc(s.date)}">看紀錄</a></td></tr>`;
+      }).join("")}</tbody></table></div>` : `<div class="empty">${icon("check")}<div>${tab === "pending" ? "這學期送出的紀錄，社工都看過了 ✓" : "還沒有"}</div></div>`;
+    };
+    body.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-tab]");
+      if (b) { tab = b.dataset.tab; draw(); }
+      if (e.target.closest("a[href]")) body.closest(".modal")?._finish?.(null);
+    });
+    draw();
+    openModal({ title: "我送出的課後紀錄・社工看過了嗎？", body, buttons: [{ text: "關閉", value: null }] });
+    const md3 = body.closest(".modal");
+    if (md3) md3.style.width = "min(760px, calc(100vw - 32px))";
+  }
   var dashboard_default = {
     async render(ctx) {
       const today3 = todayISO();
@@ -13453,16 +13485,16 @@ ${lines.join("\n")}`;
       );
       ctx.actions(`<a class="btn" href="#/journal">${icon("journal")}每日日誌</a><a class="btn primary" href="#/record">${icon("edit")}填寫課後紀錄</a>`);
       const ins = S.insights || await loadInsights();
-      const list3 = scheduledOn(today3).filter((x) => sup || mine.has(x.cls.id) || canWork(x.cls.id, today3));
+      const list3 = scheduledOn(today3).filter((x) => sup ? siteVisible(x.cls) : mine.has(x.cls.id) || canWork(x.cls.id, today3));
       const states = list3.map((x) => sessionState(x.session).key);
       const sent = states.filter((k) => ["pending", "seen", "replied"].includes(k)).length;
-      const pendingFb = S.data.sessions.filter((s) => sessionState(s).key === "pending" && (sup || mine.has(s.classId)));
-      const students = Object.values(ins?.students || {}).filter((s) => !isClosedKid(s.studentId)).filter((s) => sup || (s.classes || []).some((n) => classes().some((c) => c.name === n && mine.has(c.id))));
+      const pendingFb = S.data.sessions.filter((s) => sessionState(s).key === "pending" && (sup ? siteVisible(get("classes", s.classId)) : mine.has(s.classId)));
+      const students = Object.values(ins?.students || {}).filter((s) => !isClosedKid(s.studentId)).filter((s) => (s.classes || []).some((n) => classes().some((c) => c.name === n && (sup ? siteVisible(c) : mine.has(c.id)))) || sup && !mySites().length);
       const high = students.filter((s) => s.levelLabel === "高風險");
       const mid = students.filter((s) => s.levelLabel === "中風險");
-      const openInc = S.data.incidents.filter((i) => i.status !== "已結案" && (sup || mine.has(get("sessions", i.sessionId)?.classId)));
+      const openInc = S.data.incidents.filter((i) => i.status !== "已結案" && (sup ? siteVisible(get("classes", get("sessions", i.sessionId)?.classId)) : mine.has(get("sessions", i.sessionId)?.classId)));
       const missing = [];
-      for (const c of classes().filter((c2) => sup || mine.has(c2.id))) {
+      for (const c of classes().filter((c2) => sup ? siteVisible(c2) : mine.has(c2.id))) {
         for (const d of expectedDates(c.id, addDays2(today3, -7), addDays2(today3, -1))) {
           const s = sessionFor(c.id, d);
           if (!s || s.submit !== "已送出") missing.push({ c, d, s });
@@ -13495,13 +13527,13 @@ ${lines.join("\n")}`;
       const todos = sup ? null : formTodos(myTeacherId(), today3);
       const allTodos = sup ? [...new Set(classes().map((c) => c.teacherId).filter(Boolean))].flatMap((t) => formTodos(t, today3)) : todos;
       const tNow = allTodos.filter((x) => x.level !== "later"), tOver = allTodos.filter((x) => x.level === "over");
-      ctx.el.innerHTML = `${setupCard()}${visitBox}${closureNotice(sup ? classes() : myClasses())}
+      ctx.el.innerHTML = `${sup ? siteBanner() : ""}${setupCard()}${visitBox}${closureNotice(sup ? classes() : myClasses())}
       ${sup ? "" : `<div class="mb16">${todoCard(todos)}</div>`}
       <div class="grid g5">
         <div class="card stat"><div class="label">${icon("calendar", "sm")}今日排課</div><div class="value">${list3.length}<small>班</small></div>
           <div class="foot">已送出 ${sent}・未送出 ${list3.length - sent}</div></div>
-        <div class="card stat"><div class="label">${icon("message", "sm")}${sup ? "待回饋課堂" : "社工待回饋"}</div><div class="value">${pendingFb.length}<small>堂</small></div>
-          <div class="foot">${sup ? "老師已送出、等你回饋" : "已送出、社工尚未回覆"}</div></div>
+        <div class="card stat${sup ? "" : " click"}" ${sup ? "" : 'id="fb-list" title="看是哪幾堂"'}><div class="label">${icon("message", "sm")}${sup ? "待回饋課堂" : "社工待回饋"}</div><div class="value">${pendingFb.length}<small>堂</small></div>
+          <div class="foot">${sup ? "老師已送出、等你回饋" : "已送出、社工尚未看過或回覆・點開看清單"}</div></div>
         <div class="card stat"><div class="label">${icon("shield", "sm")}需要關注的孩子</div><div class="value">${high.length}<small>高風險</small></div>
           <div class="foot">中風險 ${mid.length}・共 ${students.length} 位</div></div>
         <div class="card stat"><div class="label">${icon("alert", "sm")}未結案事件</div><div class="value">${openInc.length}<small>件</small></div>
@@ -13549,6 +13581,7 @@ ${lines.join("\n")}`;
       </div>`;
       bindSetup(ctx.el);
       bindTalk(ctx);
+      $("#fb-list")?.addEventListener("click", () => openFbList(mine));
       ctx.el.querySelectorAll("[data-todo-t]").forEach((tr) => tr.onclick = () => {
         const tid = tr.dataset.todoT, name = get("teachers", tid)?.name || "";
         openModal({ title: `${name} 待完成的表單`, body: todoCard(formTodos(tid, today3), { title: "待完成的表單", who: name }), buttons: [{ text: "關閉", value: true, primary: true }] });
@@ -15002,12 +15035,12 @@ ${lines.join("\n")}`;
       a.querySelector("[data-print]").onclick = () => print();
       if (sup) a.querySelector("[data-oldimp]").onclick = () => importOldRecords(ctx);
       const rank = { pending: 0, unsent: 1, done: 2 };
-      const items = scheduledOn(date).filter((x) => sup || mine.has(x.cls.id) || canWork(x.cls.id, date)).map((x) => ({ ...x, date })).sort((a2, b) => rank[bucket(sessionState(a2.session).key)] - rank[bucket(sessionState(b.session).key)]);
+      const items = scheduledOn(date).filter((x) => sup ? siteVisible(x.cls) : mine.has(x.cls.id) || canWork(x.cls.id, date)).map((x) => ({ ...x, date })).sort((a2, b) => rank[bucket(sessionState(a2.session).key)] - rank[bucket(sessionState(b.session).key)]);
       const keys = items.map((x) => bucket(sessionState(x.session).key));
       const cnt = { all: items.length, pending: keys.filter((k) => k === "pending").length, done: keys.filter((k) => k === "done").length, unsent: keys.filter((k) => k === "unsent").length };
       const shown = items.filter((x, i) => filter === "all" || keys[i] === filter);
       const holiday = S.idx.holidays.get(date);
-      ctx.el.innerHTML = `
+      ctx.el.innerHTML = `${sup ? siteBanner() : ""}
       <div class="row wrap" style="gap:6px 18px;margin-bottom:12px;font-size:14px">
         <span><b class="num">${cnt.pending + cnt.done}</b> 班已送出</span><span><b class="num">${cnt.unsent}</b> 班有排課未送出</span>
         <span><b class="num">${cnt.done}</b> 班已看過或回饋</span></div>
@@ -15354,12 +15387,12 @@ ${lines.join("\n")}`;
       }
       const mine = new Set(myClasses().map((c) => c.id));
       setTimeout(() => document.getElementById("m-orph")?.addEventListener("click", () => tidyFlow(ctx)));
-      const list3 = res.classes.filter((c) => sup || mine.has(c.classId));
+      const list3 = res.classes.filter((c) => sup ? siteVisible(get("classes", c.classId)) : mine.has(c.classId));
       const tot = list3.reduce(
         (s, c) => ({ marked: s.marked + c.marked, att: s.att + c.present + c.late + c.early, days: s.days + c.days, absent: s.absent + c.absent, leave: s.leave + c.leave }),
         { marked: 0, att: 0, days: 0, absent: 0, leave: 0 }
       );
-      ctx.el.innerHTML = `${tidy.n ? `<div class="callout warn mb8">${icon("alert", "sm")} 點名表匯入的出席有 ${[tidy.bad.length ? `${tidy.bad.length} 堂放在老師沒有上課的日子` : "", tidy.orphans.length ? `${tidy.orphans.length} 筆孩子不在那個班的名單上` : ""].filter(Boolean).join("、")}，需要整理。
+      ctx.el.innerHTML = `${sup ? siteBanner() : ""}${tidy.n ? `<div class="callout warn mb8">${icon("alert", "sm")} 點名表匯入的出席有 ${[tidy.bad.length ? `${tidy.bad.length} 堂放在老師沒有上課的日子` : "", tidy.orphans.length ? `${tidy.orphans.length} 筆孩子不在那個班的名單上` : ""].filter(Boolean).join("、")}，需要整理。
         <button class="btn sm" id="m-orph">看看並整理</button></div>` : ""}
       <div class="grid g4">
         <div class="card stat"><div class="label">上課班級</div><div class="value">${list3.filter((c) => c.days).length}<small>班</small></div><div class="foot">共 ${tot.days} 堂次</div></div>
@@ -19609,6 +19642,9 @@ ${parts[0][1]}` : parts.map(([d, t]) => `${d} ${t}`).join("\n");
           <label class="field"><span>機構名稱（分校全名，會印在點名表、訪視單、考卷需求表的抬頭）</span><input class="input" id="set-org" value="${esc(S.settings.orgName || "")}" placeholder="例：永齡希望小學雲科大分校" ${dis}></label>
           <label class="field"><span>目前學期（大家開啟時預設的學期）</span><select class="select" id="set-sem" ${dis}>${sems.map((s) => `<option value="${esc(s.id)}" ${s.id === S.settings.currentSemester ? "selected" : ""}>${esc(s.id)}　${esc(s.name)}</option>`).join("")}</select></label>
           ${sup ? `<div class="row wrap" style="gap:8px"><button class="btn primary" id="set-save">${icon("save", "sm")}儲存設定</button>${S.settings.setupHidden ? `<button class="btn" id="set-steps">${icon("check", "sm")}重新顯示開站步驟</button>` : ""}</div>` : ""}</div></div>
+        ${sup ? `<div class="card"><div class="card-head"><h3>我要看的國小</h3><span class="sub">只影響你自己的畫面：總覽、每日日誌、月出席只列出勾選的國小；都不勾＝全部</span></div><div class="card-body stack">
+          <div class="row wrap" style="gap:6px 16px">${[...sitesOf(), ...classes().some((c) => !c.site) ? [NO_SITE] : []].map((x) => `<label class="row small" style="gap:6px"><input type="checkbox" class="sv-site" value="${esc(x)}" ${mySites().includes(x) ? "checked" : ""}>${esc(x)}</label>`).join("") || '<span class="small muted">班級還沒有填國小（據點）</span>'}</div>
+          <div class="row wrap" style="gap:8px"><button class="btn primary" id="sv-save">${icon("save", "sm")}儲存</button><button class="btn ghost" id="sv-all">全部都看</button></div></div></div>` : ""}
         ${sup ? `<div class="card"><div class="card-head"><h3>開新學期</h3><span class="sub">複製班級與上課時段，可選擇一併複製孩子名單</span></div><div class="card-body stack">
           <div class="grid g2" style="gap:10px"><label class="field"><span>從哪個學期複製</span><select class="select" id="ro-from">${sems.map((s) => `<option value="${esc(s.id)}">${esc(s.id)}</option>`).join("")}</select></label>
             <label class="field"><span>新學期ID（115上／115下／115暑）</span><input class="input" id="ro-id" placeholder="例：115下"></label>
@@ -19699,6 +19735,14 @@ ${parts[0][1]}` : parts.map(([d, t]) => `${d} ${t}`).join("\n");
         }
       });
       $("#care-edit")?.addEventListener("click", () => openCareEditor());
+      const svSave = async (list4) => {
+        await post("/api/settings", { key: siteViewKey(), value: list4 });
+        S.settings[siteViewKey()] = list4;
+        toast(list4.length ? `已儲存：只顯示 ${list4.join("、")}` : "已改成全部國小都顯示");
+        this.render(ctx);
+      };
+      $("#sv-save")?.addEventListener("click", () => svSave($$(".sv-site").filter((x) => x.checked).map((x) => x.value)));
+      $("#sv-all")?.addEventListener("click", () => svSave([]));
       $("#feat-save")?.addEventListener("click", async () => {
         const off = [...ctx.el.querySelectorAll("[data-feat]")].filter((x) => !x.checked && x.dataset.feat !== "ai" && x.dataset.feat !== "care").map((x) => x.dataset.feat);
         const care = !!ctx.el.querySelector('[data-feat="care"]')?.checked;
@@ -20222,6 +20266,17 @@ ${parts[0][1]}` : parts.map(([d, t]) => `${d} ${t}`).join("\n");
     return classGroups(classes()).map((g) => ({ ...g, ids: [...g.ids].sort((a, b) => collator.compare(subjOf(a), subjOf(b))), site: get("classes", g.ids[0])?.site || "" })).filter((g) => !site || g.site === site);
   }
   var sitesOf = () => [...new Set(classes().map((c) => c.site || "").filter(Boolean))].sort((a, b) => collator.compare(a, b));
+  var NO_SITE = "（未填國小）";
+  var siteViewKey = () => `siteView:${S.who?.name || ""}`;
+  var mySites = () => isSupervisor2() && Array.isArray(S.settings?.[siteViewKey()]) ? S.settings[siteViewKey()] : [];
+  var siteVisible = (cls) => {
+    const m = mySites();
+    return !m.length || !cls || m.includes(cls.site || NO_SITE);
+  };
+  var siteBanner = () => {
+    const m = mySites();
+    return m.length ? `<div class="callout mb8 small no-print">${icon("search", "sm")} 目前只顯示：<b>${m.map(esc).join("、")}</b>（${m.length}／${sitesOf().length + (classes().some((c) => !c.site) ? 1 : 0)} 所）<a href="#/settings" style="margin-left:8px">到系統設定修改</a></div>` : "";
+  };
   var gKey = (g) => normClass(g.name);
   var lunchId = (g, d) => `LD-${S.semester}-${gKey(g)}-${d}`;
   var lunchOf = (g, d) => get("lunchDuty", lunchId(g, d));
