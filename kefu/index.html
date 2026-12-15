@@ -265,6 +265,12 @@ table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size
 .tbl td { padding: 9px 10px; border-bottom: 1px solid var(--line-2); vertical-align: middle; }
 .tbl tr:last-child td { border-bottom: 0; }
 .tbl tr.click { cursor: pointer; }
+.sp-row { display: grid; grid-template-columns: 1fr 90px 44px; gap: 8px; align-items: center; font-size: 14px; }
+.sp-row > b { text-align: right; }
+.sp-bar { display: block; height: 8px; border-radius: 4px; background: var(--line-2); overflow: hidden; }
+.sp-bar i { display: block; height: 100%; background: var(--accent); }
+.sp-quote { margin: 4px 0 6px; padding: 6px 10px; border-left: 3px solid var(--line); background: var(--bg-2, var(--surface)); white-space: pre-wrap; font-size: 13.5px; }
+.sp-map td { vertical-align: top; }
 .card.stat.click { cursor: pointer; }
 .card.stat.click:hover { border-color: var(--accent-line); }
 .tbl tr.click:hover td { background: var(--surface-2); }
@@ -22099,7 +22105,229 @@ ${parts[0][1]}` : parts.map(([d, t]) => `${d} ${t}`).join("\n");
   };
 
   // src/js/main.js
-  var MODULES = { gathering: gathering_default, exits: exits_default, reports: reports_default, dashboard: dashboard_default, journal: journal_default, month: month_default, flowmon: flowmon_default, summer: summer_default, flow: flow_default, record: record_default, kids: kids_default, forum: forum_default, resources: resources_default, classes: classes_default, teachers: teachers_default, data: data_default, settings: settings_default, math: math_default, english: english_default, selfb: selfb_default, selsurvey: selsurvey_default, tvisits: tvisits_default, syslists: syslists_default, chinese: chinese_default, visits, teachereval, cases, events, followups };
+  // src/js/pages/support.js（陪伴方向：社工團隊規劃支持用，不是評估）
+  var SP_AREAS = ["班級經營", "評量方式（及時檢核）", "備課充實度（含流程及預備任務）", "多元化教學方式", "教材內容掌握", "指導語適切性", "教具使用", "情境佈題"];
+  var SP_ITEMS = { "班級經營": ["s21", "s22", "s23"], "評量方式（及時檢核）": ["s31", "s41", "s43"], "備課充實度（含流程及預備任務）": ["s12", "s13", "s32"], "多元化教學方式": ["s33", "s42"], "教材內容掌握": ["s11"] };
+  var SP_SHORT = { "評量方式（及時檢核）": "評量方式", "備課充實度（含流程及預備任務）": "備課充實度" };
+  var spName = (a) => SP_SHORT[a] || a;
+  var SP_LOW = 3.5;
+  var SP_KW_DEFAULT = {
+    "班級經營": "常規、秩序、規則、獎勵、獎懲、增強、座位、離座、干擾、吵、分心、約定、管理",
+    "評量方式（及時檢核）": "檢核、確認、檢查、訂正、評量、驗收、小考、及時",
+    "備課充實度（含流程及預備任務）": "流程、時間分配、預備任務、備課、準備、進度、節奏、安排",
+    "多元化教學方式": "遊戲、分組、差異、不同任務、多元、互動、小白板、活動",
+    "教材內容掌握": "概念、單元、解題、課文、生字、文法、發音、公式",
+    "指導語適切性": "指導語、指令、說明、口語、講解",
+    "教具使用": "教具、圖卡、字卡、道具、積木",
+    "情境佈題": "佈題、情境、生活例子、舉例",
+    "孩子的情緒與關係": "情緒、心情、陪伴、關係、衝突、安撫、傾聽",
+    "_praise": "很棒、謝謝、辛苦、進步、用心、很好、讚、肯定、不錯、感謝",
+    "_suggest": "可以試、建議、下次、或許、可以再、試試、記得、需要再"
+  };
+  var spKw = () => ({ ...SP_KW_DEFAULT, ...S.settings?.supportKw || {} });
+  var spWords = (v) => String(v || "").split(/[、,，\s]+/).map((x) => x.trim()).filter(Boolean);
+  var spDays = (a, b) => {
+    const x = Date.parse(String(a || "").replace(" ", "T")), y = Date.parse(String(b || "").replace(" ", "T"));
+    return isNaN(x) || isNaN(y) ? null : Math.max(0, (y - x) / 864e5);
+  };
+  var BEHAV_MGMT = ["干擾他人", "擅自離座", "不聽從指令", "與同儕衝突", "不當言語", "情緒起伏大"];
+  function spData(sem) {
+    const semRow = S.data.semesters.find((s) => s.id === sem) || semester();
+    const inSem = (d) => (!semRow.start || d >= semRow.start) && (!semRow.end || d <= semRow.end);
+    const kw = spKw(), themes = Object.keys(kw).filter((k) => !k.startsWith("_"));
+    const cls = S.data.classes.filter((c) => c.semesterId === sem && c.teacherId && siteVisible(c));
+    const tids = [...new Set(cls.map((c) => c.teacherId))];
+    const out = tids.map((tid) => {
+      const myCls = cls.filter((c) => c.teacherId === tid), cids = new Set(myCls.map((c) => c.id));
+      const vAll = S.data.visits.filter((v) => v.teacherId === tid).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      const vs = vAll.filter((v) => v.semesterId ? v.semesterId === sem : inSem(String(v.date).slice(0, 10)));
+      const sw = vs.filter((v) => v.kind !== "指導員訪視"), mt = vs.filter((v) => v.kind === "指導員訪視");
+      const itemAvg = (list, k) => avg3(list.map((v) => scoreNum(v[k])));
+      const areaScore = {};
+      for (const [a, ks] of Object.entries(SP_ITEMS)) areaScore[a] = avg3(ks.map((k) => itemAvg(vs, k)));
+      const lowAreas = Object.entries(areaScore).filter(([, x]) => x != null && x <= SP_LOW).map(([a]) => a);
+      const plans = S.data.visitPlans.filter((p) => p.teacherId === tid && (!p.semesterId || p.semesterId === sem));
+      const goals = [], resource = [], asks = [], mentorFb = [];
+      let second = 0, secondDetail = [];
+      const goalRows = [];
+      for (const p of plans) {
+        const pre = formOf(p, "pre")?.data || {}, post = formOf(p, "post"), d = post?.data || {};
+        if (pre.teachQ) asks.push({ k: "教學提問", t: pre.teachQ, date: p.date });
+        if (pre.mgmtQ) asks.push({ k: "班級經營提問", t: pre.mgmtQ, date: p.date });
+        if (!post?.submitted1At) continue;
+        for (const g of d.goals || []) if (g.area && g.area !== "其他" || g.goal) {
+          goals.push(g.area || "其他");
+          goalRows.push({ plan: p, area: g.area || "其他", goal: g.goal || "", review: g.review || "", at: post.submitted1At, exec: d.exec || "", improve: d.improve || "" });
+        }
+        if (d.resource) resource.push(d.resource);
+        if (d.mentorFb) mentorFb.push(d.mentorFb);
+        if (d.second === "是") { second++; if (d.secondDetail) secondDetail.push(d.secondDetail); }
+      }
+      const goalAreas = [...new Set(goals.filter((g) => g !== "其他"))];
+      const sess = S.data.sessions.filter((s) => cids.has(s.classId) && s.submit === "已送出" && inSem(s.date));
+      let replied = 0, seen = 0, none = 0, praise = 0, suggest = 0;
+      const lat = [], themeHits = {}, quotes = {};
+      for (const s of sess) {
+        const fb = get("feedback", `F-${s.id}`);
+        if (!fb) { none++; continue; }
+        if (fb.status === "已回饋" && String(fb.text || "").trim()) replied++; else seen++;
+        const dd = spDays(s.submittedAt, fb.at);
+        if (dd != null) lat.push(dd);
+        const txt = String(fb.text || "");
+        if (!txt.trim()) continue;
+        if (spWords(kw._praise).some((w) => txt.includes(w))) praise++;
+        if (spWords(kw._suggest).some((w) => txt.includes(w))) suggest++;
+        for (const th of themes) {
+          const hit = spWords(kw[th]).find((w) => txt.includes(w));
+          if (!hit) continue;
+          themeHits[th] = (themeHits[th] || 0) + 1;
+          (quotes[th] ||= []).push({ date: s.date, hit, text: txt });
+        }
+      }
+      const fbThemes = Object.entries(themeHits).sort((a, b) => b[1] - a[1]).filter(([, n]) => n >= 2).map(([a]) => a);
+      const tags = /* @__PURE__ */ new Map();
+      let mgmtN = 0;
+      for (const s of sess) for (const r of recordsOf(s.id)) for (const t of split(r.behaviorTags)) {
+        tags.set(t, (tags.get(t) || 0) + 1);
+        if (BEHAV_MGMT.includes(t)) mgmtN++;
+      }
+      const moods = sess.map((s) => MOOD_V[s.mood]).filter(Boolean);
+      const recent = sess.filter((s) => s.date >= addDays2(todayISO(), -28)).map((s) => MOOD_V[s.mood]).filter(Boolean);
+      const aligned = lowAreas.filter((a) => goalAreas.includes(a));
+      const blind = lowAreas.filter((a) => !goalAreas.includes(a));
+      const confid = goalAreas.filter((a) => SP_ITEMS[a] && areaScore[a] != null && areaScore[a] > SP_LOW);
+      const mgmtLow = areaScore["班級經營"] != null && areaScore["班級經營"] <= SP_LOW;
+      const perSess = sess.length ? mgmtN / sess.length : 0;
+      const kidNote = !mgmtLow && perSess >= 1 ? "班級經營評分不低，但班上行為標籤偏多：可能是個別孩子需要個案工作" : mgmtLow && perSess >= 1 ? "班級經營評分偏低，班上行為標籤也偏多：優先陪老師整理班級經營" : "";
+      const level = blind.length || second || resource.length ? "個別陪伴" : aligned.length ? "小組或培訓" : vs.length || goals.length ? "日常回饋" : "還沒有訪視資料";
+      return { tid, name: nameOf("teachers", tid) || vs[0]?.teacherName || tid, cls: myCls, vs, sw, mt, vAll, areaScore, lowAreas, goalAreas, goals, goalRows, resource, asks, mentorFb, second, secondDetail,
+        sess: sess.length, replied, seen, none, lat: lat.length ? lat.reduce((a, b) => a + b, 0) / lat.length : null, praise, suggest, themeHits, fbThemes, quotes,
+        tags: [...tags].sort((a, b) => b[1] - a[1]), mgmtN, perSess, mood: avg3(moods), moodRecent: avg3(recent), aligned, blind, confid, kidNote, level, itemAvg: (k) => itemAvg(vs, k), swAvg: (k) => itemAvg(sw, k), mtAvg: (k) => itemAvg(mt, k) };
+    }).sort((a, b) => (["個別陪伴", "小組或培訓", "日常回饋", "還沒有訪視資料"].indexOf(a.level)) - (["個別陪伴", "小組或培訓", "日常回饋", "還沒有訪視資料"].indexOf(b.level)) || collator.compare(a.name, b.name));
+    const items = VISIT_ITEMS2.map(([k, n, d, t]) => {
+      const per = out.map((x) => x.itemAvg(k)).filter((x) => x != null);
+      const sw = avg3(out.map((x) => x.swAvg(k))), mt = avg3(out.map((x) => x.mtAvg(k)));
+      return { k, n, d, t, avg: avg3(per), low: per.filter((x) => x <= 3).length, n2: per.length, sw, mt };
+    });
+    const cnt = (f) => SP_AREAS.map((a) => ({ a, n: out.filter((x) => f(x).includes(a)).length })).filter((x) => x.n).sort((a, b) => b.n - a.n);
+    const themesAll = themes.map((a) => ({ a, n: out.reduce((s, x) => s + (x.themeHits[a] || 0), 0), t: out.filter((x) => x.themeHits[a]).length })).filter((x) => x.n).sort((a, b) => b.n - a.n);
+    const withV = out.filter((x) => x.vs.length).length;
+    const lowCnt = cnt((x) => x.lowAreas), goalCnt = cnt((x) => x.goalAreas);
+    const shared = SP_AREAS.filter((a) => {
+      const l = lowCnt.find((x) => x.a === a)?.n || 0, g = goalCnt.find((x) => x.a === a)?.n || 0;
+      return withV && (l >= Math.max(2, Math.ceil(withV / 3)) || g >= Math.max(2, Math.ceil(withV / 3)));
+    });
+    return { sem, out, items, lowCnt, goalCnt, themesAll, shared, withV, resourceN: out.filter((x) => x.resource.length).length, secondN: out.filter((x) => x.second).length };
+  }
+  var support_default = {
+    async render(ctx) {
+      if (!isSupervisor2()) return denied(ctx, "陪伴方向");
+      const sems = [...S.data.semesters].sort((a, b) => (b.start || "").localeCompare(a.start || ""));
+      const sem = ctx.query.get("sem") || S.semester, tab = ctx.query.get("tab") || "all";
+      ctx.title("陪伴方向", `${esc(sem)}・把社工訪視、指導員訪視、老師自評和日誌回饋放在一起，找出陪伴老師的方向`);
+      const a = ctx.actions(`<select class="select" id="sp-sem">${sems.map((s) => `<option ${s.id === sem ? "selected" : ""}>${esc(s.id)}</option>`).join("")}</select>
+        <button class="btn" id="sp-kw">${icon("edit", "sm")}回饋關鍵詞</button><button class="btn" id="sp-xlsx">${icon("download", "sm")}下載 Excel</button>`);
+      const D = spData(sem);
+      const go = (q) => ctx.go(`#/support?sem=${encodeURIComponent(sem)}&tab=${q}`);
+      a.querySelector("#sp-sem").onchange = (e) => ctx.go(`#/support?sem=${encodeURIComponent(e.target.value)}&tab=${tab}`);
+      a.querySelector("#sp-kw").onclick = () => spKwEditor(ctx);
+      a.querySelector("#sp-xlsx").onclick = () => spExcel(D);
+      const chips = (list, cls2 = "") => list.length ? list.map((x) => `<span class="chip ${cls2}">${esc(spName(x))}</span>`).join(" ") : '<span class="muted">—</span>';
+      const TABS = [["all", "分校整體"], ["map", "每位老師"], ["track", "改善追蹤"]];
+      let body = "";
+      if (tab === "all") {
+        const bar = (n, max) => `<span class="sp-bar"><i style="width:${max ? Math.round(n / max * 100) : 0}%"></i></span>`;
+        const maxL = Math.max(1, ...D.lowCnt.map((x) => x.n)), maxG = Math.max(1, ...D.goalCnt.map((x) => x.n)), maxT = Math.max(1, ...D.themesAll.map((x) => x.n));
+        body = `<div class="callout mb16">${icon("heart", "sm")} ${D.shared.length ? `適合當作<b>全體培訓</b>主題：${D.shared.map((x) => `<b>${esc(spName(x))}</b>`).join("、")}（三分之一以上的老師評分偏低或自己選了這一面）` : "目前沒有三分之一以上老師共同的面向，適合以小組或個別陪伴為主。"}　有 <b>${D.withV}</b>／${D.out.length} 位老師這學期有訪視資料；提出資源需求 ${D.resourceN} 位、二次訪視需求 ${D.secondN} 位。</div>
+        <div class="grid g3">
+          <div class="card"><div class="card-head"><h3>評分偏低的面向</h3><span class="sub">社工＋指導員訪視，平均 ${SP_LOW} 分以下的老師人數</span></div><div class="card-body stack">${D.lowCnt.map((x) => `<div class="sp-row"><span>${esc(spName(x.a))}</span>${bar(x.n, maxL)}<b class="num">${x.n}</b></div>`).join("") || '<div class="muted small">沒有偏低的面向</div>'}</div></div>
+          <div class="card"><div class="card-head"><h3>老師自己選的改善面向</h3><span class="sub">指導員訪視後自評的改善目標，人數</span></div><div class="card-body stack">${D.goalCnt.map((x) => `<div class="sp-row"><span>${esc(spName(x.a))}</span>${bar(x.n, maxG)}<b class="num">${x.n}</b></div>`).join("") || '<div class="muted small">還沒有老師送出自評</div>'}</div></div>
+          <div class="card"><div class="card-head"><h3>日誌回饋常提到的面向</h3><span class="sub">社工回饋文字比對關鍵詞，次數（幾位老師）</span></div><div class="card-body stack">${D.themesAll.map((x) => `<div class="sp-row"><span>${esc(spName(x.a))}</span>${bar(x.n, maxT)}<b class="num">${x.n}<small class="muted">（${x.t}）</small></b></div>`).join("") || '<div class="muted small">回饋裡沒有比對到關鍵詞</div>'}</div></div></div>
+        <div class="card mt16"><div class="card-head"><h3>12 項指標</h3><span class="sub">平均由低到高；「3 分以下」是有幾位老師這一項平均 3 分以下</span></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>指標</th><th>面向</th><th class="c">平均</th><th class="c">社工訪視</th><th class="c">指導員訪視</th><th class="c">3 分以下</th></tr></thead><tbody>
+          ${D.items.slice().sort((x, y) => (x.avg ?? 9) - (y.avg ?? 9)).map((x) => `<tr><td><b>${esc(x.n)}</b> ${esc(x.t)}</td><td class="small nowrap">${esc(x.d)}</td><td class="c num"><b class="${x.avg != null && x.avg <= SP_LOW ? "bad-text" : ""}">${f13(x.avg)}</b></td><td class="c num">${f13(x.sw)}</td><td class="c num">${f13(x.mt)}</td><td class="c num">${x.low ? `<span class="chip warn">${x.low} 位</span>` : '<span class="muted">0</span>'}</td></tr>`).join("")}</tbody></table></div></div>`;
+      } else if (tab === "map") {
+        body = `<div class="callout small mb8">${icon("info", "sm")} 「一致」＝評分偏低、老師也選了：給方法和資源。「可能的盲點」＝評分偏低、老師沒選：個別陪伴時用提問帶出來。「缺的是信心」＝老師選了、評分不低：多肯定。點一列看原句。</div>
+        <div class="card"><div class="tbl-wrap"><table class="tbl sp-map"><thead><tr><th>老師</th><th>陪伴方式</th><th>一致</th><th>可能的盲點</th><th>缺的是信心</th><th>日誌回饋常提到</th><th>班上行為標籤</th><th class="c">回饋<div class="small muted">寫／只看過</div></th><th class="c">平均回覆</th></tr></thead><tbody>
+          ${D.out.map((x, i) => `<tr class="click" data-sp="${i}"><td class="nowrap"><b>${esc(x.name)}</b><div class="small muted">${esc(x.cls.map((c) => `${c.name}${subjectOfClass(c) ? "・" + subjectOfClass(c) : ""}`).join("、"))}</div></td>
+            <td class="nowrap"><span class="chip ${x.level === "個別陪伴" ? "warn" : x.level === "小組或培訓" ? "accent" : "outline"}">${esc(x.level)}</span>${x.second ? '<div class="small mt4">二次訪視需求</div>' : ""}${x.resource.length ? '<div class="small">提出資源需求</div>' : ""}</td>
+            <td>${chips(x.aligned, "accent")}</td><td>${chips(x.blind, "warn")}</td><td>${chips(x.confid, "good")}</td><td>${chips(x.fbThemes.slice(0, 3))}</td>
+            <td class="small">${x.tags.slice(0, 3).map(([t, n]) => `${esc(t)} ${n}`).join("、") || '<span class="muted">—</span>'}${x.kidNote ? `<div class="small muted mt4">${esc(x.kidNote)}</div>` : ""}</td>
+            <td class="c num nowrap">${x.replied}／${x.seen}${x.none ? `<div class="small muted">未看 ${x.none}</div>` : ""}</td><td class="c num nowrap">${x.lat == null ? "—" : `${x.lat.toFixed(1)} 天`}</td></tr>`).join("") || `<tr><td colspan="9"><div class="empty">這學期沒有課輔老師</div></td></tr>`}</tbody></table></div></div>`;
+      } else {
+        const rows = D.out.flatMap((x) => x.goalRows.map((g) => {
+          const ks = SP_ITEMS[g.area] || [];
+          const before = x.vAll.filter((v) => String(v.date) <= g.at).slice(-1)[0], after = x.vAll.filter((v) => String(v.date) > g.at)[0];
+          const sc = (v) => v && ks.length ? avg3(ks.map((k) => scoreNum(v[k]))) : null;
+          return { x, g, ks, b: sc(before), a: sc(after), bv: before, av: after };
+        }));
+        body = `<div class="callout small mb8">${icon("info", "sm")} 老師在指導員訪視後訂的改善目標，對照前後兩次訪視（社工或指導員）裡相關的指標。沒有對應指標的面向（指導語、教具、佈題）只列出老師自己的調整情況。可以跨學期比較。</div>
+        <div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>老師</th><th>改善面向</th><th>目標</th><th class="c">訂目標前</th><th class="c">之後</th><th>老師自評</th></tr></thead><tbody>
+        ${rows.map((r) => `<tr><td class="nowrap"><b>${esc(r.x.name)}</b><div class="small muted">${esc(md2(String(r.g.at).slice(0, 10)))} 訂</div></td><td class="nowrap">${esc(spName(r.g.area))}${r.ks.length ? `<div class="small muted">${r.ks.map((k) => VISIT_ITEMS2.find((y) => y[0] === k)?.[1]).join("、")}</div>` : ""}</td>
+          <td class="small" style="max-width:280px">${esc(r.g.goal)}${r.g.review ? `<div class="muted mt4">調整：${esc(r.g.review)}</div>` : ""}</td>
+          <td class="c num">${r.ks.length ? f13(r.b) : "—"}${r.bv && r.ks.length ? `<div class="small muted">${esc(md2(String(r.bv.date).slice(0, 10)))}</div>` : ""}</td>
+          <td class="c num">${r.ks.length ? r.av ? `<b class="${r.a != null && r.b != null ? r.a > r.b ? "ok-text" : r.a < r.b ? "bad-text" : "" : ""}">${f13(r.a)}</b><div class="small muted">${esc(md2(String(r.av.date).slice(0, 10)))}</div>` : '<span class="small muted">還沒有後續訪視</span>' : "—"}</td>
+          <td class="small">${esc([r.g.exec, r.g.improve].filter(Boolean).join("・") || "—")}</td></tr>`).join("") || `<tr><td colspan="6"><div class="empty">這學期還沒有老師送出改善目標</div></td></tr>`}</tbody></table></div></div>`;
+      }
+      ctx.el.innerHTML = `${siteBanner()}<div class="callout small mb8">${icon("lock", "sm")} 社工團隊規劃陪伴用，不是用來評估老師；只有社工和督導看得到。數字只看方向，各次訪視的評分者不同，請搭配原句判斷。</div>
+        <div class="pills mb16">${TABS.map(([k, l]) => `<button class="pill ${k === tab ? "on" : ""}" data-tab="${k}">${l}</button>`).join("")}</div>${body}`;
+      ctx.el.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => go(b.dataset.tab));
+      ctx.el.querySelectorAll("[data-sp]").forEach((tr) => tr.onclick = () => spDetail(D.out[+tr.dataset.sp]));
+    }
+  };
+  function spDetail(x) {
+    const q = (t) => `<div class="sp-quote">${esc(t)}</div>`;
+    const themeHtml = Object.entries(x.quotes).sort((a, b) => b[1].length - a[1].length).map(([th, list]) => `<details class="mt8"><summary><b>${esc(spName(th))}</b> <span class="small muted">${list.length} 次</span></summary>${list.slice(0, 5).map((r) => `<div class="small muted mt4">${esc(md2(r.date))}・比對到「${esc(r.hit)}」</div>${q(r.text)}`).join("")}</details>`).join("");
+    const body = h(`<div class="stack" style="gap:14px;line-height:1.75">
+      <div class="grid g2" style="gap:10px">
+        <div><div class="small muted">面向平均（${x.vs.length} 次訪視）</div>${Object.entries(x.areaScore).map(([a, v]) => `<div class="sp-row"><span>${esc(spName(a))}</span><b class="num ${v != null && v <= SP_LOW ? "bad-text" : ""}">${f13(v)}</b></div>`).join("")}</div>
+        <div><div class="small muted">日誌</div><div>送出 ${x.sess} 堂：寫了回饋 ${x.replied}、只看過 ${x.seen}、還沒看 ${x.none}</div><div>平均回覆 ${x.lat == null ? "—" : x.lat.toFixed(1) + " 天"}・肯定 ${x.praise}・建議 ${x.suggest}</div>
+          <div>老師課堂心情：學期 ${f13(x.mood)}・近四週 ${f13(x.moodRecent)}</div></div></div>
+      ${x.asks.length ? `<div><b>老師在提問單問的</b>${x.asks.map((a) => `<div class="small muted mt4">${esc(a.k)}・${esc(md2(a.date || ""))}</div>${q(a.t)}`).join("")}</div>` : ""}
+      ${x.goalRows.length ? `<div><b>老師訂的改善目標</b>${x.goalRows.map((g) => `<div class="mt4"><span class="chip">${esc(spName(g.area))}</span> ${esc(g.goal)}</div>`).join("")}</div>` : ""}
+      ${x.resource.length ? `<div><b>期待社工團隊提供的資源或協助</b>${x.resource.map(q).join("")}</div>` : ""}
+      ${x.secondDetail.length ? `<div><b>二次訪視期待指導的面向</b>${x.secondDetail.map(q).join("")}</div>` : ""}
+      ${x.mentorFb.length ? `<div><b>指導員回饋</b>${x.mentorFb.map(q).join("")}</div>` : ""}
+      ${themeHtml ? `<div><b>日誌回饋比對到的面向</b><div class="small muted">關鍵詞比對很粗略，請以原句判斷</div>${themeHtml}</div>` : ""}
+      ${x.vs.some((v) => v.teachNote) ? `<div><b>訪視紀錄的課師教學說明</b>${x.vs.slice().reverse().filter((v) => v.teachNote).slice(0, 3).map((v) => `<div class="small muted mt4">${esc(md2(String(v.date).slice(0, 10)))}・${esc(v.kind)}・${esc(v.recorder || "")}</div>${q(v.teachNote)}`).join("")}<a class="btn sm ghost mt8" href="#/teachereval/${esc(x.tid)}">看全部訪視</a></div>` : ""}</div>`);
+    body.addEventListener("click", (e) => { if (e.target.closest("a[href]")) body.closest(".modal")?._finish?.(null); });
+    openModal({ title: `陪伴方向：${x.name}`, body, buttons: [{ text: "關閉", value: null }] });
+    const md3 = body.closest(".modal");
+    if (md3) md3.style.width = "min(860px, calc(100vw - 32px))";
+  }
+  function spKwEditor(ctx) {
+    const kw = spKw(), keys = Object.keys(SP_KW_DEFAULT);
+    const lab = (k) => k === "_praise" ? "肯定的語氣" : k === "_suggest" ? "建議的語氣" : spName(k);
+    const body = h(`<div class="stack" style="gap:8px"><div class="small muted">日誌回饋只要出現其中一個詞，就算提到這個面向。用「、」分開。大家共用同一份。</div>
+      ${keys.map((k) => `<label class="field"><span>${esc(lab(k))}</span><input class="input" data-kw="${esc(k)}" value="${esc(spWords(kw[k]).join("、"))}"></label>`).join("")}</div>`);
+    openModal({ title: "回饋關鍵詞", body, buttons: [{ text: "還原預設", value: "reset" }, { text: "取消", value: false }, { text: "儲存", value: true, primary: true }] }).then(async (v) => {
+      if (!v) return;
+      const val = v === "reset" ? {} : Object.fromEntries([...body.querySelectorAll("[data-kw]")].map((x) => [x.dataset.kw, spWords(x.value).join("、")]).filter(([k, t]) => t !== spWords(SP_KW_DEFAULT[k]).join("、")));
+      await mutate("/api/settings", { key: "supportKw", value: val }, v === "reset" ? "已還原預設關鍵詞" : "已儲存關鍵詞");
+      ctx.go(location.hash);
+    });
+    const md3 = body.closest(".modal");
+    if (md3) md3.style.width = "min(720px, calc(100vw - 32px))";
+  }
+  function spExcel(D) {
+    const XS = window.XLSXS;
+    if (!XS) return toast("Excel 元件沒有載入", "err");
+    const wb = XS.utils.book_new();
+    const add = (name, rows, cols) => { const ws = XS.utils.aoa_to_sheet(rows); ws["!cols"] = cols.map((w) => ({ wch: w })); XS.utils.book_append_sheet(wb, ws, name); };
+    const n1 = (v) => v == null ? "" : Math.round(v * 10) / 10;
+    add("12項指標", [["指標", "內容", "面向", "平均", "社工訪視", "指導員訪視", "3分以下老師數"], ...D.items.map((x) => [x.n, x.t, x.d, n1(x.avg), n1(x.sw), n1(x.mt), x.low])], [6, 50, 10, 8, 8, 10, 12]);
+    add("每位老師", [["老師", "班級", "陪伴方式", "一致", "可能的盲點", "缺的是信心", "日誌回饋常提到", "班上行為標籤", "寫了回饋", "只看過", "還沒看", "平均回覆天數", "二次訪視需求", "資源需求"],
+      ...D.out.map((x) => [x.name, x.cls.map((c) => c.name).join("、"), x.level, x.aligned.map(spName).join("、"), x.blind.map(spName).join("、"), x.confid.map(spName).join("、"), x.fbThemes.map(spName).join("、"), x.tags.slice(0, 5).map(([t, n]) => `${t} ${n}`).join("、"), x.replied, x.seen, x.none, n1(x.lat), x.second ? "是" : "", x.resource.join("／")])], [10, 18, 10, 18, 18, 18, 20, 26, 8, 8, 8, 10, 10, 30]);
+    const tr = [];
+    for (const x of D.out) for (const g of x.goalRows) {
+      const ks = SP_ITEMS[g.area] || [];
+      const b = x.vAll.filter((v) => String(v.date) <= g.at).slice(-1)[0], a = x.vAll.filter((v) => String(v.date) > g.at)[0];
+      const sc = (v) => v && ks.length ? avg3(ks.map((k) => scoreNum(v[k]))) : null;
+      tr.push([x.name, String(g.at).slice(0, 10), g.area, g.goal, n1(sc(b)), n1(sc(a)), g.exec, g.improve, g.review]);
+    }
+    add("改善追蹤", [["老師", "訂目標日期", "改善面向", "目標", "訂目標前", "之後", "目標執行度", "教學改善程度", "調整情況"], ...tr], [10, 12, 18, 36, 8, 8, 18, 12, 36]);
+    XS.writeFile(wb, `陪伴方向_${D.sem}.xlsx`);
+  }
+  var MODULES = { gathering: gathering_default, exits: exits_default, reports: reports_default, dashboard: dashboard_default, journal: journal_default, month: month_default, flowmon: flowmon_default, summer: summer_default, flow: flow_default, record: record_default, kids: kids_default, forum: forum_default, resources: resources_default, classes: classes_default, teachers: teachers_default, data: data_default, settings: settings_default, math: math_default, english: english_default, selfb: selfb_default, selsurvey: selsurvey_default, tvisits: tvisits_default, syslists: syslists_default, chinese: chinese_default, visits, teachereval, support: support_default, cases, events, followups };
   var PAGES = [
     { group: "督導監控", items: [
       { id: "dashboard", title: "總覽", icon: "grid" },
@@ -22125,6 +22353,7 @@ ${parts[0][1]}` : parts.map(([d, t]) => `${d} ${t}`).join("\n");
       { id: "followups", title: "追蹤清單", icon: "clock" },
       { id: "visits", title: "訪視紀錄", icon: "eye" },
       { id: "teachereval", title: "老師評估", icon: "activity" },
+      { id: "support", title: "陪伴方向", icon: "heart" },
       { id: "cases", title: "個案工作", icon: "user" },
       { id: "events", title: "特殊事件", icon: "alert" },
       { id: "exits", title: "結案紀錄", icon: "file" },
