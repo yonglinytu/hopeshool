@@ -587,6 +587,31 @@ html.motionOff,html.motionOff *,html.motionOff *:before,html.motionOff *:after{a
 .sysd .big2{display:flex;align-items:baseline;gap:18px;margin:10px 0 0;font-size:24px;color:var(--soft)}
 .sysd .big2 b{font-size:72px;color:var(--ink);line-height:1}.sysd .big2 b.up{color:#2f7a4a}
 </style>
+<style>
+#s4care{margin-top:34px}
+.cc-wrap{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:20px;align-items:start;margin:14px 0}
+.cc-form{background:#fff;border:3px solid #fff;border-radius:22px;padding:18px;box-shadow:0 6px 0 #7750380c,0 12px 28px #7750380a}
+.cc-h{font-weight:700;margin:0 0 10px}
+.cc-pick{display:grid;gap:8px}
+.cc-pick button{display:grid;text-align:start;border:1.5px solid #e7ddd3;background:#fffdf9;border-radius:14px;padding:10px 14px;font-size:16px;min-height:52px}
+.cc-pick button small{font-size:12.5px;color:var(--soft)}
+.cc-pick button[aria-selected=true]{border-color:var(--clayfill);background:#ffe9df}
+.cc-arrow{margin:12px 0 0;text-align:end;color:var(--clay);font-weight:700}
+.cc-card{background:#fff7f0;border:2px solid #f3d9c9;border-radius:20px;padding:18px 22px;line-height:1.85;font-size:15.5px;box-shadow:0 8px 24px #7750380d}
+.cc-cat{font-size:12.5px;color:var(--soft)}
+.cc-card h4{margin:2px 0 8px;font-size:19px}
+.cc-sec{margin-top:8px}.cc-sec>b,.cc-note>b{display:block;font-size:13.5px;color:var(--clay)}
+.cc-sec p,.cc-note p{margin:2px 0;max-width:none}
+.cc-note{margin:10px 0 8px;padding:8px 12px;border-radius:8px;background:#fff;border-left:4px solid #e0a43a;font-size:14px}
+.cc-btn{display:inline-block;margin-top:10px;border:1.5px solid var(--clayfill);color:var(--clay);border-radius:999px;padding:4px 14px;font-size:14px}
+.cc-small{font-size:12.5px;color:var(--soft);margin:6px 0 0}
+.cc-rule{padding-left:1.2em;margin:10px 0}.cc-rule li{margin:4px 0}
+@container (max-width:860px){.cc-wrap{grid-template-columns:minmax(0,1fr)}}
+.ccd{background:#fff7f0;border:3px solid #f3d9c9;border-radius:30px;padding:30px 36px;font-size:24px;line-height:1.6;box-shadow:0 10px 30px #77503814}
+.ccd .k{font-size:20px;color:var(--soft)}.ccd h4{font-size:36px;margin:4px 0 14px}
+.ccd b{display:block;color:var(--clay);font-size:21px;margin-top:12px}.ccd p{margin:2px 0}
+.ccd .tag{display:inline-block;background:#fff;border:2px solid #e7ddd3;border-radius:999px;padding:4px 16px;font-size:20px;margin:0 8px 14px 0}
+</style>
 </head>
 <body>
 
@@ -737,6 +762,21 @@ html.motionOff,html.motionOff *,html.motionOff *:before,html.motionOff *:after{a
  <div class="loopwrap" id="s4loop" style="margin-top:16px">
   <svg class="loop" id="loop" viewBox="0 0 520 520" role="img" aria-label="入班後的追蹤迴圈：期初培訓、老師每天上系統填寫、社工每天上系統檢視、訪視與督導、陪伴方向、下一期培訓"></svg>
   <div class="panel" id="loopbox" aria-live="polite"></div>
+ </div>
+ <div id="s4care"><h3>填完日誌，系統送上一張陪伴卡</h3>
+ <p>老師送出課後紀錄後，系統會依當天勾選的孩子狀況和老師自己的心情，挑一張「課輔路上的小提醒」。31 張卡由社工團隊撰寫，分成理解孩子、學習陪伴、情緒理解、看見優勢、老師陪伴、一起想辦法六類。系統不會記錄老師看了哪張卡，也不影響任何評估。</p>
+ <p class="note">示意畫面：卡片文字取自課務系統，紀錄內容是假想的例子。</p>
+ <div class="cc-wrap">
+  <div class="cc-form"><p class="cc-h">送出課後紀錄時勾選了……</p><div class="cc-pick" role="tablist" aria-label="選擇一種紀錄情況"><button type="button" role="tab" aria-selected="true" data-cc="0"><small>孩子的狀況</small>興奮過頭＋干擾他人</button><button type="button" role="tab" aria-selected="false" data-cc="1"><small>老師今天的心情</small>不太好</button><button type="button" role="tab" aria-selected="false" data-cc="2"><small>孩子的狀況</small>自豪</button><button type="button" role="tab" aria-selected="false" data-cc="3"><small>開課時間</small>第 4 週</button></div><p class="cc-arrow">送出 →</p></div>
+  <div class="cc-show" aria-live="polite"><div data-ccp="0"><div class="cc-card"><div class="cc-cat">課輔路上的小提醒｜一起想辦法</div><h4>興奮過頭＋干擾他人</h4><div class="cc-sec"><b>看見</b><p>有時候孩子太興奮了，自己還沒有辦法慢慢安靜下來，就開始找同學說話、碰別人的東西，或做出一些影響課堂的行為。</p></div><div class="cc-sec"><b>可以試試看</b><p>先陪孩子把自己的狀態調整回來，再和孩子談剛剛的行為。可以運用音量等級、慢呼吸或簡單的伸展活動。</p></div><div class="cc-sec"><b>想一想</b><p>孩子的干擾行為，通常是在比較熱鬧的活動之後出現，還是在一般的學習過程中也經常出現？</p></div></div></div><div data-ccp="1" hidden><div class="cc-card"><div class="cc-cat">課輔路上的小提醒｜老師陪伴</div><h4>今天的課堂不太順利</h4><div class="cc-sec"><b>想跟你說</b><p>不是每一堂課都會像我們預期的一樣順利，有時候即使認真備課、做了很多準備，到了現場還是會遇到很多意想不到的事情。</p><p>辛苦的一堂課，每一位老師都會遇到。</p></div><div class="cc-sec"><b>可以試試看</b><p>如果你還有一點力氣，可以回想一下，今天有沒有哪個小小的時刻，孩子其實有給你一些回應？</p><p>如果今天真的很累，也可以先讓自己好好休息。</p></div><div class="cc-sec"><b>想一想</b><p>今天的課堂，有沒有什麼事情是你希望有人可以一起討論、一起想辦法的？</p><p>不用每件事情都自己想辦法，記得你還有我們。</p></div><span class="cc-btn">♡ 想跟社工聊聊</span><p class="cc-small">按下後，社工會在系統裡看到，並在兩個上課日內跟老師聯絡。</p></div></div><div data-ccp="2" hidden><div class="cc-card"><div class="cc-cat">課輔路上的小提醒｜看見優勢</div><h4>自豪</h4><div class="cc-sec"><b>看見</b><p>當孩子很得意地拿著作業告訴你：「老師，你看，我自己寫完了！」這些都是值得我們記下來的時刻。</p></div><div class="cc-sec"><b>可以試試看</b><p>除了告訴孩子很棒，也讓孩子知道自己做到了什麼，以及他是怎麼做到的。</p></div><div class="cc-sec"><b>想一想</b><p>今天的課堂中，有什麼事情讓孩子對自己感到滿意？我們可以怎麼創造更多這樣的機會？</p></div></div></div><div data-ccp="3" hidden><div class="cc-card"><div class="cc-cat">課輔路上的小提醒｜老師陪伴</div><h4>不知不覺，已經開課一個月了</h4><div class="cc-sec"><b>想跟你說</b><p>經過這幾個星期的相處，你可能開始發現，每個孩子都有不同的個性、學習方式，以及需要我們陪伴的地方。</p><p>也可能發現，有些原本想得很簡單的事情，實際做起來並沒有那麼容易。</p><p>這些都是我們在陪伴孩子的過程中，慢慢累積的經驗。</p></div><div class="cc-sec"><b>可以試試看</b><p>回頭看看第一週的課輔日誌，想想現在的你，是不是已經比剛開課的時候，更了解班上的某一個孩子了？</p></div><div class="cc-sec"><b>想一想</b><p>這一個月，除了孩子的改變，你有沒有看見自己也有一些不一樣了？</p><p>有些成長不一定很明顯，但並不代表它沒有發生。</p></div></div></div></div>
+ </div>
+ <ul class="cc-rule">
+  <li><b>先照顧老師</b>：老師記下今天心情不太好時，先給老師的卡；開課滿一個月，也會收到一張給老師的卡。</li>
+  <li><b>再看孩子</b>：同一個孩子連續三堂出現同樣的狀況、兩種狀況同時出現，或當天勾選最多的狀況，依序挑卡。</li>
+  <li><b>不重複、不說教</b>：需要支持的卡和看見優勢的卡輪流出現，同一張卡七天內不重複；每張卡有兩種「可以試試看」，輪流出現。</li>
+  <li><b>有人可以一起想</b>：卡上的「想跟社工聊聊」按下後，社工兩個上課日內聯絡；涉及受傷、霸凌或傷害自己的狀況，卡上會提醒立即告知社工。</li>
+ </ul>
+ <p class="sm-read"><b>為什麼這樣設計</b>：工具都有了，難的是用出來。陪伴卡在老師剛記下孩子狀況的那一刻，把一個可以試的方法送到手上，也讓老師知道遇到困難時有人可以一起想。</p>
  </div>
 </div></section>
 
@@ -993,6 +1033,7 @@ const SL=[
  {t:'期初培訓',html:`<div class="tx"><p class="ey">期初培訓</p><h2>螺旋式課程</h2><ul class="big"><li>老師人數不多，不分新舊任</li><li>同一個核心，每梯換一種方式，加深加廣</li><li>新老師打基礎，續任老師也有新收穫</li></ul></div>${SV.spiral}`},
  {t:'回饋變成下一梯的課',html:`<div class="tx wide"><p class="ey">期初培訓</p><h2>老師的回饋，怎麼變成下一梯的課？</h2><div class="flow3">${[['114-1','想學情緒與 SEL','114-2','SEL 基礎與實作體驗'],['114-2','想看懂孩子的行為','114-3','師生協力的課堂、桌遊課'],['114-3','想照顧自己','115-1','每天的覺察就是陪伴自己']].map(([a,b,c,d])=>`<div><p><small>${a} 老師說</small>${b}</p><i aria-hidden="true">→</i><p class="to"><small>${c} 排了</small>${d}</p></div>`).join('')}</div><p class="small">滿意度幾乎都是 5 分，看不出需求；我們看的是開放題。</p><button type="button" class="demo" data-jump="#s3">看完整對照</button></div>`},
  {t:'入班首月',html:`<div class="tx"><p class="ey">入班首月</p><h2>老師每天上系統填，<br>社工每天上系統看</h2><ul class="big"><li>首月至少一次社工訪視，準備較不完善的先去</li><li>不開放觀課，每天的表單就是看見每個班的窗口</li><li>沒有統一清單，依每位老師調整</li></ul></div>${SV.daily}`},
+ {t:'線上陪伴卡',html:`<div class="tx"><p class="ey">入班首月</p><h2>填完日誌，<br>收到一張陪伴卡</h2><ul class="big"><li>依當天勾選的孩子狀況和老師的心情，挑一張小卡</li><li>31 張卡，由社工團隊撰寫</li><li>心情不好時，可以直接按「想跟社工聊聊」</li></ul></div><div class="ccd"><span class="tag">興奮過頭</span><span class="tag">干擾他人</span><div class="k">課輔路上的小提醒｜一起想辦法</div><h4>興奮過頭＋干擾他人</h4><b>看見</b><p>有時候孩子太興奮了，自己還沒有辦法慢慢安靜下來，就開始找同學說話、碰別人的東西，或做出一些影響課堂的行為。</p><b>可以試試看</b><p>先陪孩子把自己的狀態調整回來，再和孩子談剛剛的行為。可以運用音量等級、慢呼吸或簡單的伸展活動。</p></div>`},
  {t:'月聚會',html:`<div class="tx wide"><p class="ey">入班之後</p><h2>月聚會：聽別人怎麼用，再帶回班上</h2><div class="mtl6"><div style="--c:var(--sky)"><b>113-1</b><span>獎勵制度、代幣、小老師、加扣分</span></div><div style="--c:var(--olive)"><b>113-2</b><span>正向聚焦的四個句型、情緒牌卡</span></div><div style="--c:var(--kraft)"><b>113-3 暑期</b><span>班會流程、時間軸、節拍器冷靜法</span></div><div style="--c:var(--clayfill)"><b>114-1</b><span>聯絡簿的運用、感官盆、正面暗示與放鬆</span></div><div style="--c:var(--fig)"><b>114-2</b><span>情緒入場、陪伴句、HOPE 牌卡 uno 玩法、課題分離</span></div><div style="--c:#9A8FB5"><b>115-1</b><span>呼吸靜心與放鬆、用 AI 做教材</span></div></div><p class="thanks small2">「原來大家遇到的問題都一樣，自己不是孤單的。」</p></div>`},
  {t:'能力標準',html:`<div class="tx wide"><p class="ey">能力標準</p><h2>評分，是為了決定怎麼陪</h2><p class="say">把訪視評分和老師的自評放在一起看，決定社工怎麼陪。</p><div class="cards3"><div style="--c:var(--clayfill)"><b>訪視發現需要支持</b><span>自評未勾選</span><em>優先個別陪伴</em></div><div style="--c:var(--sky)"><b>訪視發現需要支持</b><span>自評也勾選</span><em>小組或培訓</em></div><div style="--c:var(--olive)"><b>老師想再加強</b><span>訪視表現穩定</span><em>肯定已有的做法</em></div></div><button type="button" class="demo" data-jump="#s2">現場示範試算</button></div>`},
  {t:'系統裡的陪伴方向',html:`<div class="tx wide"><p class="ey">能力標準</p><h2>在課務系統裡，陪伴方向長這樣</h2><div class="sysd"><div><h3>分校整體</h3><p class="k">評分偏低的老師人數，找出共同需求</p><ul><li><span>評量方式</span><i><b style="width:100%"></b></i><em>9</em></li><li><span>班級經營</span><i><b style="width:89%"></b></i><em>8</em></li><li><span>多元化教學</span><i><b style="width:78%"></b></i><em>7</em></li></ul></div><div><h3>每位老師</h3><p class="k">對照訪視和自評，決定怎麼陪</p><p class="q"><span style="background:#e5edff;color:#2f5fc4">班級經營</span>訪視發現需要支持，自評也勾選</p><p class="q" style="margin-top:10px">→ 個別陪伴，先陪老師整理班級經營</p></div><div><h3>改善追蹤</h3><p class="k">目標：未定好班規導致班級雜亂</p><p class="q">調整：重新拉出師生的界線</p><p class="big2"><b>3.3</b>→<b class="up">4.0</b>班級經營</p></div></div><p class="note" style="font-size:20px;margin-top:24px">示意畫面：依課務系統重畫，姓名與班級已改為代號。</p><button type="button" class="demo" data-jump="#s2sys">看系統畫面</button></div>`},
@@ -1146,5 +1187,5 @@ play(t.querySelector('.scene'),[{scale:'1.035'},{scale:'1'}],1250)
 }
 })).observe(document.querySelector('#stage'),{subtree:true,attributes:true,attributeFilter:['class']})
 })()
-</script><script>(()=>{const w=document.getElementById('s2sys');if(!w)return;w.addEventListener('click',e=>{const b=e.target.closest('[data-sm]');if(!b)return;w.querySelectorAll('[data-sm]').forEach(x=>x.setAttribute('aria-selected',String(x===b)));w.querySelectorAll('[data-pane]').forEach(p=>p.hidden=p.dataset.pane!==b.dataset.sm)})})()</script></body>
+</script><script>(()=>{const w=document.getElementById('s2sys');if(!w)return;w.addEventListener('click',e=>{const b=e.target.closest('[data-sm]');if(!b)return;w.querySelectorAll('[data-sm]').forEach(x=>x.setAttribute('aria-selected',String(x===b)));w.querySelectorAll('[data-pane]').forEach(p=>p.hidden=p.dataset.pane!==b.dataset.sm)})})()</script><script>(()=>{const w=document.getElementById('s4care');if(!w)return;w.addEventListener('click',e=>{const b=e.target.closest('[data-cc]');if(!b)return;w.querySelectorAll('[data-cc]').forEach(x=>x.setAttribute('aria-selected',String(x===b)));w.querySelectorAll('[data-ccp]').forEach(p=>p.hidden=p.dataset.ccp!==b.dataset.cc)})})()</script></body>
 </html>
