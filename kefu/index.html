@@ -271,6 +271,7 @@ table.tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size
 .sp-bar i { display: block; height: 100%; background: var(--accent); }
 .sp-quote { margin: 4px 0 6px; padding: 6px 10px; border-left: 3px solid var(--line); background: var(--bg-2, var(--surface)); white-space: pre-wrap; font-size: 13.5px; }
 .sp-map td { vertical-align: top; }
+.sp-spark { display: block; }
 .card.stat.click { cursor: pointer; }
 .card.stat.click:hover { border-color: var(--accent-line); }
 .tbl tr.click:hover td { background: var(--surface-2); }
@@ -22135,6 +22136,8 @@ ${parts[0][1]}` : parts.map(([d, t]) => `${d} ${t}`).join("\n");
     const semRow = S.data.semesters.find((s) => s.id === sem) || semester();
     const inSem = (d) => (!semRow.start || d >= semRow.start) && (!semRow.end || d <= semRow.end);
     const kw = spKw(), themes = Object.keys(kw).filter((k) => !k.startsWith("_"));
+    const mon0 = semRow.start ? addDays2(semRow.start, -weekdayIdx(semRow.start)) : "";
+    const wkOf = (d) => mon0 ? Math.floor((parseISO(d) - parseISO(mon0)) / 864e5 / 7) + 1 : null;
     const cls = S.data.classes.filter((c) => c.semesterId === sem && c.teacherId && siteVisible(c));
     const tids = [...new Set(cls.map((c) => c.teacherId))];
     const out = tids.map((tid) => {
@@ -22193,16 +22196,24 @@ ${parts[0][1]}` : parts.map(([d, t]) => `${d} ${t}`).join("\n");
       }
       const moods = sess.map((s) => MOOD_V[s.mood]).filter(Boolean);
       const recent = sess.filter((s) => s.date >= addDays2(todayISO(), -28)).map((s) => MOOD_V[s.mood]).filter(Boolean);
+      const wk = /* @__PURE__ */ new Map();
+      for (const s of sess) { const v = MOOD_V[s.mood], w = wkOf(s.date); if (!v || !w || w < 1) continue; if (!wk.has(w)) wk.set(w, []); wk.get(w).push(v); }
+      const moodWeeks = [...wk].sort((a, b) => a[0] - b[0]).map(([w, xs]) => ({ w, v: xs.reduce((a, b) => a + b, 0) / xs.length }));
+      const lowSess = sess.filter((s) => MOOD_V[s.mood] && MOOD_V[s.mood] <= 2).sort((a, b) => b.date.localeCompare(a.date));
+      const lowRecent = lowSess.filter((s) => s.date >= addDays2(todayISO(), -14)).length;
+      const moodByCls = myCls.map((c) => ({ c, v: avg3(sess.filter((s) => s.classId === c.id).map((s) => MOOD_V[s.mood] || null)), r: avg3(sess.filter((s) => s.classId === c.id && s.date >= addDays2(todayISO(), -28)).map((s) => MOOD_V[s.mood] || null)) }));
+      const moodAll = avg3(moods), moodRec = avg3(recent);
+      const moodDrop = moodAll != null && moodRec != null && moodAll - moodRec >= 0.7 || lowRecent >= 2;
       const aligned = lowAreas.filter((a) => goalAreas.includes(a));
       const blind = lowAreas.filter((a) => !goalAreas.includes(a));
       const confid = goalAreas.filter((a) => SP_ITEMS[a] && areaScore[a] != null && areaScore[a] > SP_LOW);
       const mgmtLow = areaScore["班級經營"] != null && areaScore["班級經營"] <= SP_LOW;
       const perSess = sess.length ? mgmtN / sess.length : 0;
       const kidNote = !mgmtLow && perSess >= 1 ? "班級經營評分不低，但班上行為標籤偏多：可能是個別孩子需要個案工作" : mgmtLow && perSess >= 1 ? "班級經營評分偏低，班上行為標籤也偏多：優先陪老師整理班級經營" : "";
-      const level = blind.length || second || resource.length ? "個別陪伴" : aligned.length ? "小組或培訓" : vs.length || goals.length ? "日常回饋" : "還沒有訪視資料";
+      const level = blind.length || second || resource.length || moodDrop ? "個別陪伴" : aligned.length ? "小組或培訓" : vs.length || goals.length ? "日常回饋" : "還沒有訪視資料";
       return { tid, name: nameOf("teachers", tid) || vs[0]?.teacherName || tid, cls: myCls, vs, sw, mt, vAll, areaScore, lowAreas, goalAreas, goals, goalRows, resource, asks, mentorFb, second, secondDetail,
         sess: sess.length, replied, seen, none, lat: lat.length ? lat.reduce((a, b) => a + b, 0) / lat.length : null, praise, suggest, themeHits, fbThemes, quotes,
-        tags: [...tags].sort((a, b) => b[1] - a[1]), mgmtN, perSess, mood: avg3(moods), moodRecent: avg3(recent), aligned, blind, confid, kidNote, level, itemAvg: (k) => itemAvg(vs, k), swAvg: (k) => itemAvg(sw, k), mtAvg: (k) => itemAvg(mt, k) };
+        tags: [...tags].sort((a, b) => b[1] - a[1]), mgmtN, perSess, mood: moodAll, moodRecent: moodRec, moodWeeks, lowSess, lowRecent, moodByCls, moodDrop, aligned, blind, confid, kidNote, level, itemAvg: (k) => itemAvg(vs, k), swAvg: (k) => itemAvg(sw, k), mtAvg: (k) => itemAvg(mt, k) };
     }).sort((a, b) => (["個別陪伴", "小組或培訓", "日常回饋", "還沒有訪視資料"].indexOf(a.level)) - (["個別陪伴", "小組或培訓", "日常回饋", "還沒有訪視資料"].indexOf(b.level)) || collator.compare(a.name, b.name));
     const items = VISIT_ITEMS2.map(([k, n, d, t]) => {
       const per = out.map((x) => x.itemAvg(k)).filter((x) => x != null);
@@ -22217,8 +22228,19 @@ ${parts[0][1]}` : parts.map(([d, t]) => `${d} ${t}`).join("\n");
       const l = lowCnt.find((x) => x.a === a)?.n || 0, g = goalCnt.find((x) => x.a === a)?.n || 0;
       return withV && (l >= Math.max(2, Math.ceil(withV / 3)) || g >= Math.max(2, Math.ceil(withV / 3)));
     });
-    return { sem, out, items, lowCnt, goalCnt, themesAll, shared, withV, resourceN: out.filter((x) => x.resource.length).length, secondN: out.filter((x) => x.second).length };
+    const wkAll = /* @__PURE__ */ new Map();
+    for (const x of out) for (const m of x.moodWeeks) { if (!wkAll.has(m.w)) wkAll.set(m.w, []); wkAll.get(m.w).push(m.v); }
+    const moodWeeksAll = [...wkAll].sort((a, b) => a[0] - b[0]).map(([w, xs]) => ({ w, v: xs.reduce((a, b) => a + b, 0) / xs.length }));
+    return { sem, out, items, lowCnt, goalCnt, themesAll, shared, withV, moodWeeksAll, dropN: out.filter((x) => x.moodDrop).length, resourceN: out.filter((x) => x.resource.length).length, secondN: out.filter((x) => x.second).length };
   }
+  function spSpark(ws, w = 96, h2 = 24) {
+    if (ws.length < 2) return ws.length ? `<span class="num">${ws[0].v.toFixed(1)}</span>` : '<span class="muted">—</span>';
+    const x = (i) => 2 + i * (w - 4) / (ws.length - 1), y = (v) => h2 - 2 - (v - 1) / 4 * (h2 - 4);
+    const pts = ws.map((m, i) => `${x(i).toFixed(1)},${y(m.v).toFixed(1)}`).join(" ");
+    const lo = ws.reduce((a, m, i) => m.v < ws[a].v ? i : a, 0);
+    return `<svg class="sp-spark" width="${w}" height="${h2}" viewBox="0 0 ${w} ${h2}"><line x1="0" x2="${w}" y1="${y(3)}" y2="${y(3)}" stroke="var(--line-2)" stroke-dasharray="2 2"/><polyline points="${pts}" fill="none" stroke="var(--muted)" stroke-width="1.5"/><circle cx="${x(lo)}" cy="${y(ws[lo].v)}" r="2.5" fill="var(--warn)"><title>第${ws[lo].w}週 ${ws[lo].v.toFixed(1)}</title></circle><circle cx="${x(ws.length - 1)}" cy="${y(ws.at(-1).v)}" r="2.5" fill="var(--accent)"><title>第${ws.at(-1).w}週 ${ws.at(-1).v.toFixed(1)}</title></circle></svg>`;
+  }
+  var spMoodCell = (x) => `${spSpark(x.moodWeeks)}<div class="small nowrap">學期 ${f13(x.mood)}・近四週 <b class="${x.moodDrop ? "bad-text" : ""}">${f13(x.moodRecent)}</b>${x.mood != null && x.moodRecent != null ? x.moodRecent - x.mood <= -0.3 ? " ↓" : x.moodRecent - x.mood >= 0.3 ? " ↑" : "" : ""}</div>${x.moodDrop ? '<span class="chip warn small">最近心情變低</span>' : ""}`;
   var support_default = {
     async render(ctx) {
       if (!isSupervisor2()) return denied(ctx, "陪伴方向");
@@ -22243,16 +22265,17 @@ ${parts[0][1]}` : parts.map(([d, t]) => `${d} ${t}`).join("\n");
           <div class="card"><div class="card-head"><h3>評分偏低的面向</h3><span class="sub">社工＋指導員訪視，平均 ${SP_LOW} 分以下的老師人數</span></div><div class="card-body stack">${D.lowCnt.map((x) => `<div class="sp-row"><span>${esc(spName(x.a))}</span>${bar(x.n, maxL)}<b class="num">${x.n}</b></div>`).join("") || '<div class="muted small">沒有偏低的面向</div>'}</div></div>
           <div class="card"><div class="card-head"><h3>老師自己選的改善面向</h3><span class="sub">指導員訪視後自評的改善目標，人數</span></div><div class="card-body stack">${D.goalCnt.map((x) => `<div class="sp-row"><span>${esc(spName(x.a))}</span>${bar(x.n, maxG)}<b class="num">${x.n}</b></div>`).join("") || '<div class="muted small">還沒有老師送出自評</div>'}</div></div>
           <div class="card"><div class="card-head"><h3>日誌回饋常提到的面向</h3><span class="sub">社工回饋文字比對關鍵詞，次數（幾位老師）</span></div><div class="card-body stack">${D.themesAll.map((x) => `<div class="sp-row"><span>${esc(spName(x.a))}</span>${bar(x.n, maxT)}<b class="num">${x.n}<small class="muted">（${x.t}）</small></b></div>`).join("") || '<div class="muted small">回饋裡沒有比對到關鍵詞</div>'}</div></div></div>
+        <div class="card mt16"><div class="card-head"><h3>老師課堂心情</h3><span class="sub">全體老師每週平均（5 分最好）・最近心情變低的老師 ${D.dropN} 位</span></div><div class="card-body">${D.moodWeeksAll.length ? `${spSpark(D.moodWeeksAll, 640, 90)}<div class="small muted mt4">第 ${D.moodWeeksAll[0].w} 週到第 ${D.moodWeeksAll.at(-1).w} 週・最低是第 ${D.moodWeeksAll.reduce((a, m) => m.v < a.v ? m : a).w} 週（${D.moodWeeksAll.reduce((a, m) => m.v < a.v ? m : a).v.toFixed(1)}）</div>` : '<div class="muted small">這學期還沒有課堂心情紀錄</div>'}</div></div>
         <div class="card mt16"><div class="card-head"><h3>12 項指標</h3><span class="sub">平均由低到高；「3 分以下」是有幾位老師這一項平均 3 分以下</span></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>指標</th><th>面向</th><th class="c">平均</th><th class="c">社工訪視</th><th class="c">指導員訪視</th><th class="c">3 分以下</th></tr></thead><tbody>
           ${D.items.slice().sort((x, y) => (x.avg ?? 9) - (y.avg ?? 9)).map((x) => `<tr><td><b>${esc(x.n)}</b> ${esc(x.t)}</td><td class="small nowrap">${esc(x.d)}</td><td class="c num"><b class="${x.avg != null && x.avg <= SP_LOW ? "bad-text" : ""}">${f13(x.avg)}</b></td><td class="c num">${f13(x.sw)}</td><td class="c num">${f13(x.mt)}</td><td class="c num">${x.low ? `<span class="chip warn">${x.low} 位</span>` : '<span class="muted">0</span>'}</td></tr>`).join("")}</tbody></table></div></div>`;
       } else if (tab === "map") {
-        body = `<div class="callout small mb8">${icon("info", "sm")} 「一致」＝評分偏低、老師也選了：給方法和資源。「可能的盲點」＝評分偏低、老師沒選：個別陪伴時用提問帶出來。「缺的是信心」＝老師選了、評分不低：多肯定。點一列看原句。</div>
-        <div class="card"><div class="tbl-wrap"><table class="tbl sp-map"><thead><tr><th>老師</th><th>陪伴方式</th><th>一致</th><th>可能的盲點</th><th>缺的是信心</th><th>日誌回饋常提到</th><th>班上行為標籤</th><th class="c">回饋<div class="small muted">寫／只看過</div></th><th class="c">平均回覆</th></tr></thead><tbody>
+        body = `<div class="callout small mb8">${icon("info", "sm")} 「一致」＝評分偏低、老師也選了：給方法和資源。「可能的盲點」＝評分偏低、老師沒選：個別陪伴時用提問帶出來。「缺的是信心」＝老師選了、評分不低：多肯定。課堂心情近四週比學期平均低 0.7 分以上、或近兩週有 2 堂以上「不太好／很糟」，會標「最近心情變低」。點一列看原句。</div>
+        <div class="card"><div class="tbl-wrap"><table class="tbl sp-map"><thead><tr><th>老師</th><th>陪伴方式</th><th>一致</th><th>可能的盲點</th><th>缺的是信心</th><th>日誌回饋常提到</th><th>課堂心情<div class="small muted">每週平均，5 分最好</div></th><th>班上行為標籤</th><th class="c">回饋<div class="small muted">寫／只看過</div></th><th class="c">平均回覆</th></tr></thead><tbody>
           ${D.out.map((x, i) => `<tr class="click" data-sp="${i}"><td class="nowrap"><b>${esc(x.name)}</b><div class="small muted">${esc(x.cls.map((c) => `${c.name}${subjectOfClass(c) ? "・" + subjectOfClass(c) : ""}`).join("、"))}</div></td>
-            <td class="nowrap"><span class="chip ${x.level === "個別陪伴" ? "warn" : x.level === "小組或培訓" ? "accent" : "outline"}">${esc(x.level)}</span>${x.second ? '<div class="small mt4">二次訪視需求</div>' : ""}${x.resource.length ? '<div class="small">提出資源需求</div>' : ""}</td>
-            <td>${chips(x.aligned, "accent")}</td><td>${chips(x.blind, "warn")}</td><td>${chips(x.confid, "good")}</td><td>${chips(x.fbThemes.slice(0, 3))}</td>
+            <td class="nowrap"><span class="chip ${x.level === "個別陪伴" ? "warn" : x.level === "小組或培訓" ? "accent" : "outline"}">${esc(x.level)}</span>${x.moodDrop ? '<div class="small mt4">最近課堂心情變低</div>' : ""}${x.second ? '<div class="small mt4">二次訪視需求</div>' : ""}${x.resource.length ? '<div class="small">提出資源需求</div>' : ""}</td>
+            <td>${chips(x.aligned, "accent")}</td><td>${chips(x.blind, "warn")}</td><td>${chips(x.confid, "good")}</td><td>${chips(x.fbThemes.slice(0, 3))}</td><td>${spMoodCell(x)}</td>
             <td class="small">${x.tags.slice(0, 3).map(([t, n]) => `${esc(t)} ${n}`).join("、") || '<span class="muted">—</span>'}${x.kidNote ? `<div class="small muted mt4">${esc(x.kidNote)}</div>` : ""}</td>
-            <td class="c num nowrap">${x.replied}／${x.seen}${x.none ? `<div class="small muted">未看 ${x.none}</div>` : ""}</td><td class="c num nowrap">${x.lat == null ? "—" : `${x.lat.toFixed(1)} 天`}</td></tr>`).join("") || `<tr><td colspan="9"><div class="empty">這學期沒有課輔老師</div></td></tr>`}</tbody></table></div></div>`;
+            <td class="c num nowrap">${x.replied}／${x.seen}${x.none ? `<div class="small muted">未看 ${x.none}</div>` : ""}</td><td class="c num nowrap">${x.lat == null ? "—" : `${x.lat.toFixed(1)} 天`}</td></tr>`).join("") || `<tr><td colspan="10"><div class="empty">這學期沒有課輔老師</div></td></tr>`}</tbody></table></div></div>`;
       } else {
         const rows = D.out.flatMap((x) => x.goalRows.map((g) => {
           const ks = SP_ITEMS[g.area] || [];
@@ -22281,7 +22304,10 @@ ${parts[0][1]}` : parts.map(([d, t]) => `${d} ${t}`).join("\n");
       <div class="grid g2" style="gap:10px">
         <div><div class="small muted">面向平均（${x.vs.length} 次訪視）</div>${Object.entries(x.areaScore).map(([a, v]) => `<div class="sp-row"><span>${esc(spName(a))}</span><b class="num ${v != null && v <= SP_LOW ? "bad-text" : ""}">${f13(v)}</b></div>`).join("")}</div>
         <div><div class="small muted">日誌</div><div>送出 ${x.sess} 堂：寫了回饋 ${x.replied}、只看過 ${x.seen}、還沒看 ${x.none}</div><div>平均回覆 ${x.lat == null ? "—" : x.lat.toFixed(1) + " 天"}・肯定 ${x.praise}・建議 ${x.suggest}</div>
-          <div>老師課堂心情：學期 ${f13(x.mood)}・近四週 ${f13(x.moodRecent)}</div></div></div>
+          </div></div>
+      <div><b>課堂心情</b>${x.moodDrop ? ' <span class="chip warn small">最近心情變低</span>' : ""}<div class="mt4">${spSpark(x.moodWeeks, 360, 60)}</div>
+        <div class="small mt4">學期平均 ${f13(x.mood)}・近四週 ${f13(x.moodRecent)}${x.moodByCls.length > 1 ? `・${x.moodByCls.map((m) => `${esc(m.c.name)} ${f13(m.v)}（近四週 ${f13(m.r)}）`).join("、")}` : ""}</div>
+        ${x.lowSess.length ? `<div class="small mt4">「不太好／很糟」的課堂：${x.lowSess.slice(0, 6).map((s) => `<a href="#/journal?date=${esc(s.date)}&open=${esc(s.classId)}">${esc(md2(s.date))} ${esc(get("classes", s.classId)?.name || "")}・${esc(s.mood)}</a>`).join("、")}${x.lowSess.length > 6 ? ` 等 ${x.lowSess.length} 堂` : ""}</div>` : ""}</div>
       ${x.asks.length ? `<div><b>老師在提問單問的</b>${x.asks.map((a) => `<div class="small muted mt4">${esc(a.k)}・${esc(md2(a.date || ""))}</div>${q(a.t)}`).join("")}</div>` : ""}
       ${x.goalRows.length ? `<div><b>老師訂的改善目標</b>${x.goalRows.map((g) => `<div class="mt4"><span class="chip">${esc(spName(g.area))}</span> ${esc(g.goal)}</div>`).join("")}</div>` : ""}
       ${x.resource.length ? `<div><b>期待社工團隊提供的資源或協助</b>${x.resource.map(q).join("")}</div>` : ""}
@@ -22315,8 +22341,8 @@ ${parts[0][1]}` : parts.map(([d, t]) => `${d} ${t}`).join("\n");
     const add = (name, rows, cols) => { const ws = XS.utils.aoa_to_sheet(rows); ws["!cols"] = cols.map((w) => ({ wch: w })); XS.utils.book_append_sheet(wb, ws, name); };
     const n1 = (v) => v == null ? "" : Math.round(v * 10) / 10;
     add("12項指標", [["指標", "內容", "面向", "平均", "社工訪視", "指導員訪視", "3分以下老師數"], ...D.items.map((x) => [x.n, x.t, x.d, n1(x.avg), n1(x.sw), n1(x.mt), x.low])], [6, 50, 10, 8, 8, 10, 12]);
-    add("每位老師", [["老師", "班級", "陪伴方式", "一致", "可能的盲點", "缺的是信心", "日誌回饋常提到", "班上行為標籤", "寫了回饋", "只看過", "還沒看", "平均回覆天數", "二次訪視需求", "資源需求"],
-      ...D.out.map((x) => [x.name, x.cls.map((c) => c.name).join("、"), x.level, x.aligned.map(spName).join("、"), x.blind.map(spName).join("、"), x.confid.map(spName).join("、"), x.fbThemes.map(spName).join("、"), x.tags.slice(0, 5).map(([t, n]) => `${t} ${n}`).join("、"), x.replied, x.seen, x.none, n1(x.lat), x.second ? "是" : "", x.resource.join("／")])], [10, 18, 10, 18, 18, 18, 20, 26, 8, 8, 8, 10, 10, 30]);
+    add("每位老師", [["老師", "班級", "陪伴方式", "一致", "可能的盲點", "缺的是信心", "日誌回饋常提到", "班上行為標籤", "寫了回饋", "只看過", "還沒看", "平均回覆天數", "課堂心情（學期）", "課堂心情（近四週）", "不太好／很糟堂數", "最近心情變低", "二次訪視需求", "資源需求"],
+      ...D.out.map((x) => [x.name, x.cls.map((c) => c.name).join("、"), x.level, x.aligned.map(spName).join("、"), x.blind.map(spName).join("、"), x.confid.map(spName).join("、"), x.fbThemes.map(spName).join("、"), x.tags.slice(0, 5).map(([t, n]) => `${t} ${n}`).join("、"), x.replied, x.seen, x.none, n1(x.lat), n1(x.mood), n1(x.moodRecent), x.lowSess.length, x.moodDrop ? "是" : "", x.second ? "是" : "", x.resource.join("／")])], [10, 18, 10, 18, 18, 18, 20, 26, 8, 8, 8, 10, 12, 12, 12, 10, 10, 30]);
     const tr = [];
     for (const x of D.out) for (const g of x.goalRows) {
       const ks = SP_ITEMS[g.area] || [];
