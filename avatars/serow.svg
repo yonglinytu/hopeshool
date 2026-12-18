@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="長鬃山羊">
+<defs><filter id="w" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="79"/><feDisplacementMap in="SourceGraphic" scale="2.4"/></filter></defs>
+<path d="M60 5 C92 4 116 28 115 61 C114 92 91 116 59 115 C28 114 5 91 6 59 C7 28 29 6 60 5Z" fill="#eceae6"/>
+<g filter="url(#w)">
+<path d="M46 30 Q44 18 50 12 Q50 22 52 30 M74 30 Q76 18 70 12 Q70 22 68 30" fill="#3d3733" stroke="#5a4636" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M30 50 Q16 44 14 54 Q22 58 32 58 M90 50 Q104 44 106 54 Q98 58 88 58" fill="#4f4640" stroke="#5a4636" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M28 44 Q60 20 92 44 Q96 62 84 70 Q76 92 60 96 Q44 92 36 70 Q24 62 28 44Z" fill="#4f4640" stroke="#5a4636" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M28 44 Q22 60 30 74 M92 44 Q98 60 90 74" fill="none" stroke="#3d3733" stroke-width="5" stroke-linecap="round"/>
+<path d="M50 80 Q60 76 70 80 Q68 94 60 96 Q52 94 50 80Z" fill="#d9cdb8"/>
+<circle cx="48" cy="56" r="4" fill="#fffdf8"/><circle cx="72" cy="56" r="4" fill="#fffdf8"/><circle cx="48.6" cy="56.4" r="2.3" fill="#2a2420"/><circle cx="72.6" cy="56.4" r="2.3" fill="#2a2420"/>
+<ellipse cx="60" cy="84" rx="5" ry="3.4" fill="#2a2420"/></g></svg>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="斑龜">
+<defs><filter id="w" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="76"/><feDisplacementMap in="SourceGraphic" scale="2.4"/></filter></defs>
+<path d="M60 5 C92 4 116 28 115 61 C114 92 91 116 59 115 C28 114 5 91 6 59 C7 28 29 6 60 5Z" fill="#e8f5f3"/>
+<g filter="url(#w)">
+<path d="M28 88 q-4 8 4 10 M50 92 q-2 8 6 8 M72 92 q2 8 -6 8 M92 88 q4 8 -4 10" fill="#6b7a52" stroke="#5a4636" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M22 86 Q24 52 60 50 Q96 52 98 86 Q60 96 22 86Z" fill="#5f6b48" stroke="#5a4636" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M44 62 L60 56 L76 62 L72 80 L48 80Z M44 62 L30 72 M76 62 L90 72 M48 80 L40 88 M72 80 L80 88" fill="none" stroke="#3f4830" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M20 74 Q8 64 12 50 Q18 40 30 46 Q34 58 30 72Z" fill="#6b7a52" stroke="#5a4636" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M14 52 Q22 50 30 56 M16 60 Q24 60 30 66" fill="none" stroke="#e8d36a" stroke-width="2.4" stroke-linecap="round"/>
+<circle cx="20" cy="50" r="2.6" fill="#5a4636"/><circle cx="21" cy="49" r="0.9" fill="#fffdf8"/></g></svg>

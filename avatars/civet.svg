@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="白鼻心">
+<defs><filter id="w" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="64"/><feDisplacementMap in="SourceGraphic" scale="2.4"/></filter></defs>
+<path d="M60 5 C92 4 116 28 115 61 C114 92 91 116 59 115 C28 114 5 91 6 59 C7 28 29 6 60 5Z" fill="#eef0f2"/>
+<g filter="url(#w)">
+<circle cx="34" cy="40" r="9" fill="#7a6f68" stroke="#5a4636" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="86" cy="40" r="9" fill="#7a6f68" stroke="#5a4636" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M28 56 Q28 32 60 32 Q92 32 92 56 Q92 78 74 92 Q60 98 46 92 Q28 78 28 56Z" fill="#8b7f77" stroke="#5a4636" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M36 56 Q40 46 52 50 Q54 62 44 66 Q36 64 36 56Z M84 56 Q80 46 68 50 Q66 62 76 66 Q84 64 84 56Z" fill="#3d3733"/>
+<path d="M36 70 Q44 64 52 70 M84 70 Q76 64 68 70" fill="none" stroke="#fffdf8" stroke-width="4" stroke-linecap="round"/>
+<path d="M60 32 Q56 50 58 84 L62 84 Q64 50 60 32Z" fill="#fffdf8"/>
+<circle cx="46" cy="57" r="3.6" fill="#fffdf8"/><circle cx="74" cy="57" r="3.6" fill="#fffdf8"/><circle cx="46.6" cy="57.4" r="2" fill="#2a2420"/><circle cx="74.6" cy="57.4" r="2" fill="#2a2420"/>
+<ellipse cx="60" cy="86" rx="4.6" ry="3.4" fill="#e3a49c" stroke="#5a4636" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></g></svg>

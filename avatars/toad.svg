@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="黑眶蟾蜍">
+<defs><filter id="w" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="75"/><feDisplacementMap in="SourceGraphic" scale="2.4"/></filter></defs>
+<path d="M60 5 C92 4 116 28 115 61 C114 92 91 116 59 115 C28 114 5 91 6 59 C7 28 29 6 60 5Z" fill="#eef0e6"/>
+<g filter="url(#w)">
+<path d="M24 80 Q14 88 18 96 Q28 96 34 88 M96 80 Q106 88 102 96 Q92 96 86 88" fill="#a88a5e" stroke="#5a4636" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M22 72 Q22 44 60 46 Q98 44 98 72 Q98 94 60 94 Q22 94 22 72Z" fill="#a88a5e" stroke="#5a4636" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="36" cy="78" r="2.6" fill="#7a5f3c"/><circle cx="48" cy="86" r="2.2" fill="#7a5f3c"/><circle cx="84" cy="78" r="2.6" fill="#7a5f3c"/><circle cx="72" cy="86" r="2.2" fill="#7a5f3c"/><circle cx="60" cy="58" r="2" fill="#7a5f3c"/>
+<path d="M36 40 Q36 52 44 56 Q54 52 54 44 Q46 36 36 40Z M84 40 Q84 52 76 56 Q66 52 66 44 Q74 36 84 40Z" fill="#a88a5e" stroke="#2f2b2b" stroke-width="3.4" stroke-linejoin="round"/>
+<circle cx="45" cy="47" r="4.6" fill="#e5a640"/><circle cx="75" cy="47" r="4.6" fill="#e5a640"/><circle cx="45" cy="47" r="2.6" fill="#2a2420"/><circle cx="75" cy="47" r="2.6" fill="#2a2420"/>
+<path d="M40 70 Q60 82 80 70" fill="none" stroke="#5a4636" stroke-width="2.6" stroke-linecap="round"/></g></svg>

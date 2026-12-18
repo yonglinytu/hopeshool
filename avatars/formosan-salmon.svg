@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="formosan-salmon">
+<defs><filter id="w" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="44"/><feDisplacementMap in="SourceGraphic" scale="2.4"/></filter></defs>
+<path d="M60 5 C92 4 116 28 115 61 C114 92 91 116 59 115 C28 114 5 91 6 59 C7 28 29 6 60 5Z" fill="#e5f1f6"/>
+<g filter="url(#w)">
+<path d="M14 60 Q34 34 70 38 Q90 40 98 56 L112 42 Q110 60 114 78 L98 64 Q90 82 66 84 Q32 86 14 60Z" fill="#c9b6a8" stroke="#5a4636" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M18 62 Q40 80 66 80 Q86 78 96 64 Q84 74 64 74 Q40 74 18 62Z" fill="#f1d6cf"/>
+<path d="M30 54 Q60 50 94 58" fill="none" stroke="#e39a90" stroke-width="5" stroke-linecap="round" opacity=".75"/>
+<ellipse cx="42" cy="48" rx="4" ry="6" fill="#6b5f6e" opacity=".7"/><ellipse cx="56" cy="46" rx="4" ry="6" fill="#6b5f6e" opacity=".7"/><ellipse cx="70" cy="47" rx="4" ry="6" fill="#6b5f6e" opacity=".7"/><ellipse cx="83" cy="50" rx="3.5" ry="5.5" fill="#6b5f6e" opacity=".7"/>
+<circle cx="50" cy="40" r="1.6" fill="#5a4636"/><circle cx="64" cy="40" r="1.6" fill="#5a4636"/><circle cx="76" cy="42" r="1.6" fill="#5a4636"/>
+<circle cx="26" cy="56" r="3.4" fill="#5a4636"/><circle cx="27" cy="55" r="1.1" fill="#fffdf8"/>
+<path d="M17 64 q4 2 8 0" fill="none" stroke="#5a4636" stroke-width="2" stroke-linecap="round"/>
+<path d="M56 82 q4 8 12 8 q-2 -6 -2 -8" fill="#c9b6a8" stroke="#5a4636" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></g></svg>

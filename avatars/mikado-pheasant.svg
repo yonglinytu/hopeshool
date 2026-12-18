@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="mikado-pheasant">
+<defs><filter id="w" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="43"/><feDisplacementMap in="SourceGraphic" scale="2.4"/></filter></defs>
+<path d="M60 5 C92 4 116 28 115 61 C114 92 91 116 59 115 C28 114 5 91 6 59 C7 28 29 6 60 5Z" fill="#ecebf3"/>
+<g filter="url(#w)">
+<path d="M70 76 Q96 82 114 106 Q104 110 96 102 Q84 92 66 86Z" fill="#3c3f5c" stroke="#5a4636" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M80 84 l4 -4 M88 90 l4 -4 M96 96 l4 -4 M104 102 l3 -4" fill="none" stroke="#fffdf8" stroke-width="2.4" stroke-linecap="round"/>
+<path d="M28 72 Q28 50 50 50 Q74 52 76 72 Q74 94 52 96 Q30 94 28 72Z" fill="#3c3f5c" stroke="#5a4636" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M38 70 q6 -6 12 0 q6 -6 12 0 M42 80 q6 -6 12 0 q6 -6 12 0" fill="none" stroke="#7a7ea8" stroke-width="2" stroke-linecap="round"/>
+<path d="M32 54 Q28 34 42 30 Q56 30 54 46 Q46 52 32 54Z" fill="#3c3f5c" stroke="#5a4636" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M32 40 Q34 32 44 34 Q46 44 38 46 Q30 46 32 40Z" fill="#d1453b"/>
+<circle cx="40" cy="39" r="2.4" fill="#5a4636"/><circle cx="41" cy="38" r="0.9" fill="#fffdf8"/>
+<path d="M31 42 L22 45 L31 47Z" fill="#e7d9b8" stroke="#5a4636" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M48 96 v8 M58 96 v8" fill="none" stroke="#8a8d99" stroke-width="3" stroke-linecap="round"/></g></svg>

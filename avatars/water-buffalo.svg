@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="water-buffalo">
+<defs><filter id="w" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="37"/><feDisplacementMap in="SourceGraphic" scale="2.4"/></filter></defs>
+<path d="M60 5 C92 4 116 28 115 61 C114 92 91 116 59 115 C28 114 5 91 6 59 C7 28 29 6 60 5Z" fill="#eef0f2"/>
+<g filter="url(#w)">
+<path d="M34 44 Q10 40 12 20 Q20 34 36 36 M86 44 Q110 40 108 20 Q100 34 84 36" fill="#d9cdb8" stroke="#5a4636" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="24" cy="54" rx="11" ry="6.5" fill="#6f6a6c" transform="rotate(-15 24 54)" stroke="#5a4636" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><ellipse cx="96" cy="54" rx="11" ry="6.5" fill="#6f6a6c" transform="rotate(15 96 54)" stroke="#5a4636" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M34 50 Q34 32 60 32 Q86 32 86 50 Q86 74 78 86 L42 86 Q34 74 34 50Z" fill="#6f6a6c" stroke="#5a4636" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="48" cy="56" r="4" fill="#fffdf8"/><circle cx="72" cy="56" r="4" fill="#fffdf8"/><circle cx="48.6" cy="56.4" r="2.3" fill="#2a2420"/><circle cx="72.6" cy="56.4" r="2.3" fill="#2a2420"/>
+<ellipse cx="60" cy="84" rx="20" ry="12" fill="#9d9597" stroke="#5a4636" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="53" cy="83" rx="2.6" ry="3.2" fill="#3d3733"/><ellipse cx="67" cy="83" rx="2.6" ry="3.2" fill="#3d3733"/></g></svg>
