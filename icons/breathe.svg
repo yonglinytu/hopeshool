@@ -1,3 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="breathe">
-<defs><filter id="w" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="123"/><feDisplacementMap in="SourceGraphic" scale="2.2"/></filter></defs>
-<g filter="url(#w)"><ellipse cx="60" cy="96" rx="40" ry="8" fill="#ece4d4"/><path d="M26 92 Q20 64 46 56 Q60 50 80 56 Q102 64 94 92Z" fill="#a9a49a" stroke="#5a4636" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M40 70 q10 -6 20 -2" fill="none" stroke="#d6d1c7" stroke-width="3" stroke-linecap="round"/><path d="M60 40 q-8 -8 0 -16 q8 -8 0 -16 M78 44 q-6 -6 0 -12 M42 44 q6 -6 0 -12" fill="none" stroke="#9bc7c4" stroke-width="3" stroke-linecap="round"/></g></svg>
+<defs><filter id="w" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="142"/><feDisplacementMap in="SourceGraphic" scale="2.2"/></filter></defs>
+<g filter="url(#w)">
+<ellipse cx="60" cy="84" rx="54" ry="20" fill="none" stroke="#d9cbb3" stroke-width="2.6"/>
+<ellipse cx="60" cy="84" rx="42" ry="14" fill="none" stroke="#d9cbb3" stroke-width="2.6"/>
+<path d="M24 82 Q22 50 60 46 Q98 50 96 82 Q94 96 60 96 Q26 96 24 82Z" fill="#b5b1a8" stroke="#5a4636" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M38 62 Q46 54 58 54" fill="none" stroke="#d8d4cb" stroke-width="3" stroke-linecap="round"/>
+<path d="M46 72 q5 4 10 0 M64 72 q5 4 10 0" fill="none" stroke="#5a4636" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M54 82 q6 4 12 0" fill="none" stroke="#5a4636" stroke-width="2.4" stroke-linecap="round"/>
+<ellipse cx="42" cy="80" rx="5" ry="3" fill="#e3a49c" opacity=".5"/><ellipse cx="78" cy="80" rx="5" ry="3" fill="#e3a49c" opacity=".5"/>
+<path d="M30 34 Q40 24 52 32 Q60 38 68 30 Q78 22 90 30" fill="none" stroke="#9bc7c4" stroke-width="3.4" stroke-linecap="round"/>
+<path d="M40 18 Q50 10 60 16 Q68 22 78 16" fill="none" stroke="#c5e0de" stroke-width="3" stroke-linecap="round"/></g></svg>
